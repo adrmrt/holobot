@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.11.0](https://github.com/adrmrt/holobot/compare/v3.10.5...v3.11.0) (2026-11-29)
+
+
+### Features
+
+* **aoc:** rework advent of code module ([#294](https://github.com/adrmrt/holobot/issues/294)) ([f11f99e](https://github.com/adrmrt/holobot/commit/f11f99e6ae9e53f0db235659dd42beb04efcf1f5))
+
 ## [3.10.5](https://github.com/adrmrt/holobot/compare/v3.10.4...v3.10.5) (2026-09-27)
 
 
