@@ -1,31 +1,24 @@
 package dev.zawarudo.holo.modules.aoc.graph;
 
 import dev.zawarudo.holo.modules.aoc.data.AdventDay;
+import dev.zawarudo.holo.modules.aoc.data.Leaderboard;
 
 import java.awt.*;
 
 public class StackedBarChart extends BarChart {
 
-    public StackedBarChart(int year, int leaderboardId, String sessionKey) {
-        super(year, leaderboardId, sessionKey);
+    public StackedBarChart(Leaderboard leaderboard) {
+        super(leaderboard);
     }
 
+    /**
+     * Draws one bar of triple width with two stars, one star and no star stacked on top of each other.
+     */
     @Override
-    protected void renderStarCountBars(Graphics2D g2d, AdventDay day, int startX, int graphHeight, int thickness) {
-        int xPos = startX + thickness + thickness / 4;
-        int yPos = 0;
-        thickness *= 3;
-
-        yPos = renderSingleBar(g2d, theme.getTwoStarsColor(), day.goldCount(), xPos, yPos, graphHeight, thickness);
-        yPos = renderSingleBar(g2d, theme.getOneStarColor(), day.silverCount(), xPos, yPos, graphHeight, thickness);
-        renderSingleBar(g2d, theme.getNoStarsColor(), day.grayCount(), xPos, yPos, graphHeight, thickness);
-    }
-
-    private int renderSingleBar(Graphics2D g2d, Paint color, int count, int x, int y, int graphHeight, int thickness) {
-        g2d.setPaint(color);
-        int heightBar = graphHeight * count / maxCount;
-        g2d.fillRect(x, OFFSET_Y1 + (graphHeight - heightBar - y), thickness, heightBar);
-        y += heightBar;
-        return y;
+    protected void renderStarCountBars(Graphics2D g2d, AdventDay day, int x, int thickness) {
+        int width = thickness * 3;
+        int offset = renderBar(g2d, theme.getTwoStarsColor(), day.goldCount(), x, 0, width);
+        offset = renderBar(g2d, theme.getOneStarColor(), day.silverCount(), x, offset, width);
+        renderBar(g2d, theme.getNoStarsColor(), day.grayCount(), x, offset, width);
     }
 }
