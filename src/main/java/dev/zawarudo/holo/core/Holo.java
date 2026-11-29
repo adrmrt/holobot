@@ -6,7 +6,6 @@ import dev.zawarudo.holo.commands.CommandListener;
 import dev.zawarudo.holo.commands.CommandManager;
 import dev.zawarudo.holo.commands.ModuleRegistry;
 import dev.zawarudo.holo.commands.games.pokemon.PokemonModule;
-import dev.zawarudo.holo.commands.games.pokemon.PokemonSpawnManager;
 import dev.zawarudo.holo.commands.music.MusicModule;
 import dev.zawarudo.holo.core.command.CommandContextFactory;
 import dev.zawarudo.holo.core.misc.GuildListener;
@@ -25,6 +24,8 @@ import dev.zawarudo.holo.modules.anime.mal.MalProvider;
 import dev.zawarudo.holo.modules.anime.MediaSearchProvider;
 import dev.zawarudo.holo.modules.countdown.CountdownManager;
 import dev.zawarudo.holo.modules.emotes.EmoteManager;
+import dev.zawarudo.holo.modules.pokemon.PokemonCatchListener;
+import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager;
 import dev.zawarudo.holo.modules.xkcd.XkcdSyncService;
 import dev.zawarudo.holo.utils.ImageResolver;
 import dev.zawarudo.holo.utils.UserResolver;
@@ -66,6 +67,7 @@ public class Holo extends ListenerAdapter {
     private GuildConfigManager guildConfigManager;
     private CommandManager commandManager;
     private PermissionManager permissionManager;
+    private BlacklistService blacklistService;
     private CommandContextFactory ctxFactory;
     private PokemonSpawnManager pokemonSpawnManager;
     private AkinatorSessionManager akinatorSessionManager;
@@ -119,10 +121,11 @@ public class Holo extends ListenerAdapter {
         EmoteDao emoteDao = new EmoteDao(sqlManager);
         BlacklistedDao blacklistedDao = new BlacklistedDao(sqlManager);
         CountdownDao countdownDao = new CountdownDao(sqlManager);
+        PokemonDao pokemonDao = new PokemonDao(sqlManager);
 
         // Register services
         XkcdSyncService xkcdSyncService = new XkcdSyncService(xkcdDao, executors.io());
-        BlacklistService blacklistService = new BlacklistService(blacklistedDao);
+        blacklistService = new BlacklistService(blacklistedDao);
         CountdownManager countdownManager = new CountdownManager(countdownDao, jda, executors.scheduler(), executors.io());
         countdownManager.start();
 
@@ -149,7 +152,8 @@ public class Holo extends ListenerAdapter {
 
         emoteManager = new EmoteManager(emoteDao);
         guildConfigManager = new GuildConfigManager(guildConfigDao);
-        pokemonSpawnManager = new PokemonSpawnManager(jda);
+        pokemonSpawnManager = new PokemonSpawnManager(pokemonDao, guildConfigManager, jda, executors.scheduler(), executors.io());
+        pokemonSpawnManager.start();
         akinatorSessionManager = new AkinatorSessionManager();
         permissionManager = new PermissionManager(blacklistService);
 
@@ -161,7 +165,7 @@ public class Holo extends ListenerAdapter {
         // Initialize command modules
         moduleRegistry = new ModuleRegistry();
         moduleRegistry.register(new MusicModule(waiter));
-        moduleRegistry.register(new PokemonModule(pokemonSpawnManager));
+        moduleRegistry.register(new PokemonModule(pokemonSpawnManager, pokemonDao, waiter, userResolver));
 
         // Warning: Commands only get initialized here
         commandManager = new CommandManager(
@@ -186,7 +190,8 @@ public class Holo extends ListenerAdapter {
         jda.addEventListener(
             new CommandListener(commandManager, permissionManager, executors.io(), ctxFactory),
             new MiscListener(emoteManager),
-            new GuildListener(guildConfigManager, emoteManager)
+            new GuildListener(guildConfigManager, emoteManager),
+            new PokemonCatchListener(pokemonSpawnManager, blacklistService, executors.io())
         );
     }
 
@@ -212,10 +217,6 @@ public class Holo extends ListenerAdapter {
 
     public PermissionManager getPermissionManager() {
         return permissionManager;
-    }
-
-    public PokemonSpawnManager getPokemonSpawnManager() {
-        return pokemonSpawnManager;
     }
 
     public SQLManager getSQLManager() {
