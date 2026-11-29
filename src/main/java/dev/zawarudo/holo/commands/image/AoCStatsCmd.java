@@ -1,10 +1,13 @@
 package dev.zawarudo.holo.commands.image;
 
+import com.google.common.primitives.Ints;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.command.CommandContext;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
+import dev.zawarudo.holo.modules.aoc.data.AdventOfCodeClient;
+import dev.zawarudo.holo.modules.aoc.data.Leaderboard;
 import dev.zawarudo.holo.modules.aoc.graph.AdventOfCodeGraph;
 import dev.zawarudo.holo.modules.aoc.graph.ChartType;
 import dev.zawarudo.holo.utils.DateTimeUtils;
@@ -31,24 +34,39 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
     private static final Logger LOGGER = LoggerFactory.getLogger(AoCStatsCmd.class);
 
     private static final int LEADERBOARD_ID = 1501119;
+    private static final int FIRST_YEAR = 2015;
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
         ctx.invocation().deleteInvokeIfPossible();
+
+        ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Europe/Zurich"));
+        // Without a year, show the latest event: this year's from December on, last year's before
+        int year = now.getMonthValue() == 12 ? now.getYear() : now.getYear() - 1;
+
+        if (ctx.hasArgs()) {
+            Integer parsed = Ints.tryParse(ctx.args().getFirst());
+            if (parsed == null || parsed < FIRST_YEAR || parsed > now.getYear()) {
+                ctx.reply().errorEmbed(String.format("Please provide a year between %d and %d.", FIRST_YEAR, now.getYear()));
+                return;
+            }
+            year = parsed;
+        }
+
         ctx.reply().typing();
 
-        int year = getYear(ctx);
-
         String token = Bootstrap.holo.getConfig().getAocToken();
-        AdventOfCodeGraph graph = AdventOfCodeGraph.createGraph(ChartType.STACKED_BAR_CHART, year, LEADERBOARD_ID, token);
 
-        BufferedImage image;
+        Leaderboard leaderboard;
         try {
-            image = graph.generateImage();
-        } catch (APIException _) {
+            leaderboard = AdventOfCodeClient.getLeaderboard(year, LEADERBOARD_ID, token);
+        } catch (APIException ex) {
             ctx.reply().errorEmbed("Something went wrong while fetching the AOC data. Please try again later.");
+            LOGGER.error("Failed to fetch the AoC leaderboard for {}.", year, ex);
             return;
         }
+
+        BufferedImage image = AdventOfCodeGraph.createGraph(ChartType.STACKED_BAR_CHART, leaderboard).generateImage();
 
         String name = String.format("aoc_%s.png", DateTimeUtils.getCurrentDateTimeString());
 
@@ -64,23 +82,5 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
             ctx.reply().errorEmbed("An error occurred while sending the image. Please try again later.");
             LOGGER.error("An error occurred while sending the AoC image.", ex);
         }
-    }
-
-    private int getYear(CommandContext ctx) {
-        ZonedDateTime current = ZonedDateTime.now(ZoneId.of("Europe/Zurich"));
-        int currentYear = current.getYear();
-
-        if (ctx.hasArgs()) {
-            try {
-                int parsedYear = Integer.parseInt(ctx.args().getFirst());
-                return (parsedYear >= 2015 && parsedYear <= currentYear) ? parsedYear : currentYear;
-            } catch (NumberFormatException _) {
-                // Fall through to default year logic
-            }
-        }
-
-        return current.getMonthValue() == 12
-            ? current.getYear()
-            : current.getYear() - 1;
     }
 }
