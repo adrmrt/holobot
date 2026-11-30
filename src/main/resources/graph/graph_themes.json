@@ -6,7 +6,8 @@
     "grid_color": "#FFFFFF",
     "two_stars_color": "#FFFF66",
     "one_star_color": "#9999CC",
-    "no_stars_color": "#ff8080"
+    "no_stars_color": "#ff8080",
+    "series_colors": ["#009900", "#00CC00", "#66FF66", "#CCFFCC"]
   },
   {
     "name": "theme_wood",
@@ -15,6 +16,7 @@
     "grid_color": "#A1887F",
     "two_stars_color": "#B8860B",
     "one_star_color": "#806B7E",
-    "no_stars_color": "#A0522D"
+    "no_stars_color": "#A0522D",
+    "series_colors": ["#33521F", "#4F7A28", "#6B8E23", "#93A85E"]
   }
 ]

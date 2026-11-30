@@ -11,6 +11,10 @@ public class BarChart extends AdventOfCodeGraph {
         super(leaderboard);
     }
 
+    protected BarChart(Leaderboard leaderboard, int columns, int maxValue) {
+        super(leaderboard, columns, maxValue);
+    }
+
     /**
      * Draws the bars for each AdventDay.
      */

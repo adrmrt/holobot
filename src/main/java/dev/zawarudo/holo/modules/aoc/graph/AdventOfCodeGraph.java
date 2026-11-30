@@ -5,10 +5,11 @@ import dev.zawarudo.holo.utils.FontUtils;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.util.List;
 
 /**
  * Renders a {@link Leaderboard} as an image. The base class draws the frame (title, legends, grid and axes),
- * subclasses draw the data inside the grid.
+ * subclasses draw the data inside the grid and can change the columns, the y-axis and the labels.
  */
 public abstract class AdventOfCodeGraph {
 
@@ -39,18 +40,23 @@ public abstract class AdventOfCodeGraph {
 
     protected static final float FONT_SIZE = 25f;
 
+    /**
+     * Candidate values per grid row, see {@link #niceStep(int)}.
+     */
+    private static final int[] STEPS = {5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000};
+
     protected final Leaderboard leaderboard;
 
     /**
-     * The number of puzzle days of the event (25 until 2024, 12 since 2025), one grid column each.
+     * The number of grid columns, by default one per puzzle day.
      */
-    protected final int numDays;
+    protected final int columns;
     /**
-     * The number of people per grid row.
+     * The y-axis value per grid row.
      */
     protected final int step;
     /**
-     * The number of participants, rounded up to a multiple of {@link #step}.
+     * The y-axis maximum, a multiple of {@link #step}.
      */
     protected final int maxCount;
     /**
@@ -63,20 +69,27 @@ public abstract class AdventOfCodeGraph {
     protected final int graphWidth;
     protected final int graphHeight;
 
-    private final Font font;
+    protected final Font font;
     protected Theme theme;
 
+    /**
+     * One column per puzzle day, y-axis from 0 to the number of participants.
+     */
     protected AdventOfCodeGraph(Leaderboard leaderboard) {
-        this.leaderboard = leaderboard;
+        this(leaderboard, leaderboard.days().size(), leaderboard.participants());
+    }
 
-        numDays = leaderboard.days().size();
-        step = leaderboard.participants() > 100 ? 10 : 5;
-        maxCount = (leaderboard.participants() + step - 1) / step * step;
+    protected AdventOfCodeGraph(Leaderboard leaderboard, int columns, int maxValue) {
+        this.leaderboard = leaderboard;
+        this.columns = columns;
+        step = niceStep(maxValue);
+
+        maxCount = Math.max(step, (maxValue + step - 1) / step * step);
         rows = maxCount / step;
 
-        colWidth = (IMAGE_WIDTH - OFFSET_X1 - OFFSET_X2) / numDays;
+        colWidth = (IMAGE_WIDTH - OFFSET_X1 - OFFSET_X2) / columns;
         rowHeight = (IMAGE_HEIGHT - OFFSET_Y1 - OFFSET_Y2) / rows;
-        graphWidth = colWidth * numDays;
+        graphWidth = colWidth * columns;
         graphHeight = rowHeight * rows;
 
         font = FontUtils.loadFontFromFile("ComicSansBold", FONT_SIZE);
@@ -89,8 +102,10 @@ public abstract class AdventOfCodeGraph {
     public static AdventOfCodeGraph createGraph(ChartType type, Leaderboard leaderboard) {
         return switch (type) {
             case BAR_CHART -> new BarChart(leaderboard);
-            case AREA_CHART -> new AreaChart(leaderboard);
             case STACKED_BAR_CHART -> new StackedBarChart(leaderboard);
+            case SOLVE_TIMING -> new SolveTimingChart(leaderboard);
+            case PART2_EFFORT -> new Part2EffortChart(leaderboard);
+            case STARS_OVER_TIME -> new StarsOverTimeChart(leaderboard);
         };
     }
 
@@ -110,7 +125,8 @@ public abstract class AdventOfCodeGraph {
         drawLegends(g2d);
 
         drawGrid(g2d);
-        drawAxisValues(g2d);
+        drawXAxisValues(g2d);
+        drawYAxisValues(g2d);
         drawAxisLabels(g2d);
         drawLegendSquares(g2d);
 
@@ -121,15 +137,50 @@ public abstract class AdventOfCodeGraph {
     }
 
     /**
-     * Draws the star counts of the leaderboard's days inside the grid.
+     * Draws the data inside the grid.
      */
     protected abstract void drawData(Graphics2D g2d);
+
+    /**
+     * The chart's name, shown after the year in the title. Null shows the year only.
+     */
+    protected String chartName() {
+        return null;
+    }
+
+    /**
+     * The label below the given column, or null for none.
+     */
+    protected String columnLabel(int column) {
+        return String.valueOf(column + 1);
+    }
+
+    protected String xAxisLabel() {
+        return "Day";
+    }
+
+    protected String yAxisLabel() {
+        return "People";
+    }
+
+    protected List<LegendEntry> legendEntries() {
+        return List.of(
+            new LegendEntry("Two Stars", theme.getTwoStarsColor()),
+            new LegendEntry("One Star", theme.getOneStarColor()),
+            new LegendEntry("No Star", theme.getNoStarsColor())
+        );
+    }
+
+    protected record LegendEntry(String label, Color color) {
+    }
 
     protected void drawTitle(Graphics2D g2d) {
         g2d.setFont(font.deriveFont(FONT_SIZE * 2));
         g2d.setPaint(theme.getTextColor());
 
-        String titleString = String.format("Advent of Code %d", leaderboard.year());
+        String titleString = chartName() == null
+            ? String.format("Advent of Code %d", leaderboard.year())
+            : String.format("Advent of Code %d: %s", leaderboard.year(), chartName());
         FontMetrics metrics = g2d.getFontMetrics();
 
         int textWidth = metrics.stringWidth(titleString);
@@ -148,7 +199,7 @@ public abstract class AdventOfCodeGraph {
             int y = OFFSET_Y1 + row * rowHeight;
             g2d.drawLine(OFFSET_X1, y, OFFSET_X1 + graphWidth, y);
         }
-        for (int col = 0; col <= numDays; col++) {
+        for (int col = 0; col <= columns; col++) {
             int x = OFFSET_X1 + col * colWidth;
             g2d.drawLine(x, OFFSET_Y1, x, OFFSET_Y1 + graphHeight);
         }
@@ -169,26 +220,40 @@ public abstract class AdventOfCodeGraph {
         g2d.drawString(participantsString, IMAGE_WIDTH / 3 * 2 - metrics.stringWidth(participantsString) / 2, legendY);
     }
 
-    protected void drawAxisValues(Graphics2D g2d) {
+    /**
+     * Draws the column labels, centered below each column.
+     */
+    protected void drawXAxisValues(Graphics2D g2d) {
         g2d.setFont(font);
         g2d.setPaint(theme.getTextColor());
 
         FontMetrics metrics = g2d.getFontMetrics(font);
 
-        // Day numbers, centered below each column
-        int daysY = IMAGE_HEIGHT - OFFSET_Y2 / 3 * 2 - metrics.getHeight() / 2;
-        for (int day = 1; day <= numDays; day++) {
-            String text = String.valueOf(day);
-            int centerX = OFFSET_X1 + (day - 1) * colWidth + colWidth / 2;
-            g2d.drawString(text, centerX - metrics.stringWidth(text) / 2, daysY);
+        int labelY = IMAGE_HEIGHT - OFFSET_Y2 / 3 * 2 - metrics.getHeight() / 2;
+        for (int col = 0; col < columns; col++) {
+            String text = columnLabel(col);
+            if (text == null) {
+                continue;
+            }
+            int centerX = OFFSET_X1 + col * colWidth + colWidth / 2;
+            g2d.drawString(text, centerX - metrics.stringWidth(text) / 2, labelY);
         }
+    }
 
-        // Numbers of people, next to each row line
-        int peopleX = OFFSET_X1 / 4 * 3;
+    /**
+     * Draws the y-axis values next to each row line.
+     */
+    protected void drawYAxisValues(Graphics2D g2d) {
+        g2d.setFont(font);
+        g2d.setPaint(theme.getTextColor());
+
+        FontMetrics metrics = g2d.getFontMetrics(font);
+
+        int valueX = OFFSET_X1 / 4 * 3;
         int bottomY = OFFSET_Y1 + graphHeight;
         for (int row = 0; row <= rows; row++) {
             String text = String.valueOf(row * step);
-            g2d.drawString(text, peopleX - metrics.stringWidth(text) / 2, bottomY - row * rowHeight - metrics.getHeight() / 2 + metrics.getAscent());
+            g2d.drawString(text, valueX - metrics.stringWidth(text) / 2, bottomY - row * rowHeight - metrics.getHeight() / 2 + metrics.getAscent());
         }
     }
 
@@ -198,14 +263,14 @@ public abstract class AdventOfCodeGraph {
 
         FontMetrics metrics = g2d.getFontMetrics();
 
-        String text = "Day";
+        String text = xAxisLabel();
         int startX = graphWidth / 2 + OFFSET_X1 - metrics.stringWidth(text) / 2;
         int startY = IMAGE_HEIGHT - OFFSET_Y2 / 2;
 
         g2d.drawString(text, startX, startY);
 
-        text = "People";
-        startX = OFFSET_X1 / 3 - metrics.getHeight() / 2 + metrics.getAscent();
+        text = yAxisLabel();
+        startX =OFFSET_X1 / 3 - metrics.getHeight() / 2 + metrics.getAscent();
         startY = graphHeight / 2 + OFFSET_Y1 + metrics.stringWidth(text) / 2;
 
         g2d.setFont(FontUtils.rotate(font, -90));
@@ -222,17 +287,30 @@ public abstract class AdventOfCodeGraph {
         int squareSize = (int) FONT_SIZE;
         int squareHeight = lineHeight - squareSize / 2;
 
-        String[] labels = {"Two Stars", "One Star", "No Star"};
-        Color[] colors = {theme.getTwoStarsColor(), theme.getOneStarColor(), theme.getNoStarsColor()};
+        List<LegendEntry> entries = legendEntries();
 
-        // Each square + text is centered in its third of the grid width
-        for (int i = 0; i < labels.length; i++) {
-            int elementWidth = 2 * squareSize + metrics.stringWidth(labels[i]);
-            int positionX = OFFSET_X1 + graphWidth / 6 + i * (graphWidth / 3) - elementWidth / 2;
+        // Each square + text is centered in its share of the grid width
+        for (int i = 0; i < entries.size(); i++) {
+            LegendEntry entry = entries.get(i);
+            int elementWidth = 2 * squareSize + metrics.stringWidth(entry.label());
+            int positionX = OFFSET_X1 + graphWidth / (2 * entries.size()) + i * (graphWidth / entries.size()) - elementWidth / 2;
 
-            g2d.setColor(colors[i]);
+            g2d.setColor(entry.color());
             g2d.fillRect(positionX, squareHeight, squareSize, squareSize);
-            g2d.drawString(labels[i], positionX + 2 * squareSize, textHeight);
+            g2d.drawString(entry.label(), positionX + 2 * squareSize, textHeight);
         }
+    }
+
+    /**
+     * Picks the smallest value per row that keeps the grid at 20 rows or fewer.
+     * For leaderboards (at most 200 members) that is 5 or 10 people per row.
+     */
+    private static int niceStep(int maxValue) {
+        for (int candidate : STEPS) {
+            if (maxValue <= candidate * 20) {
+                return candidate;
+            }
+        }
+        return STEPS[STEPS.length - 1];
     }
 }
