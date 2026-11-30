@@ -11,14 +11,18 @@ import org.jetbrains.annotations.NotNull;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
@@ -27,6 +31,19 @@ import java.util.stream.Collectors;
 public final class LrclibClient {
 
     private static final String SEARCH_URL = "https://lrclib.net/api/search?q=";
+
+    /**
+     * LRCLIB asks clients to send requests one at a time, with a short delay in between.
+     */
+    private static final Duration REQUEST_GAP = Duration.ofMillis(300);
+
+    /**
+     * Used for a 429 or 503 without a {@code Retry-After}, which the network edge may send under heavy load.
+     */
+    private static final Duration DEFAULT_RETRY_AFTER = Duration.ofSeconds(60);
+
+    private static Instant lastRequest = Instant.EPOCH;
+    private static Instant blockedUntil = Instant.EPOCH;
 
     /**
      * Words people add to a search that no entry contains. LRCLIB only returns entries that match every word.
@@ -41,29 +58,71 @@ public final class LrclibClient {
     }
 
     /**
+     * Thrown instead of sending a request while LRCLIB's {@code Retry-After} from a 429 or 503 has not passed.
+     */
+    public static final class RateLimitedException extends APIException {
+
+        private final Instant retryAt;
+
+        RateLimitedException(Instant retryAt) {
+            super("LRCLIB is rate limiting requests until " + retryAt);
+            this.retryAt = retryAt;
+        }
+
+        public Instant getRetryAt() {
+            return retryAt;
+        }
+    }
+
+    /**
      * Searches for the lyrics of a song.
      *
      * @param query The song title, ideally with the artist.
      * @return The best match, or empty if no result has lyrics.
-     * @throws APIException If the request fails.
+     * @throws RateLimitedException If LRCLIB asked to wait before the next request.
+     * @throws APIException          If the request fails.
      */
     @NotNull
     public static Optional<Lyrics> search(@NotNull String query) throws APIException {
-        Optional<Lyrics> lyrics = bestMatch(query, fetch(query));
+        Optional<Lyrics> lyrics = bestMatch(query, fetch(SEARCH_URL + URLEncoder.encode(query, StandardCharsets.UTF_8)));
         String withoutFiller = Arrays.stream(normalize(query).split(" "))
             .filter(word -> !FILLER_WORDS.contains(word))
             .collect(Collectors.joining(" "));
         if (lyrics.isEmpty() && !withoutFiller.isEmpty() && !withoutFiller.equals(normalize(query))) {
-            lyrics = bestMatch(withoutFiller, fetch(withoutFiller));
+            lyrics = bestMatch(withoutFiller, fetch(SEARCH_URL + URLEncoder.encode(withoutFiller, StandardCharsets.UTF_8)));
         }
         return lyrics;
     }
 
-    private static JsonArray fetch(String query) throws APIException {
+    /**
+     * Sends one request at a time, as LRCLIB asks, and none at all until a {@code Retry-After} has passed.
+     */
+    static synchronized JsonArray fetch(String url) throws APIException {
+        if (Instant.now().isBefore(blockedUntil)) {
+            throw new RateLimitedException(blockedUntil);
+        }
         try {
-            return HoloHttp.getJsonArray(SEARCH_URL + URLEncoder.encode(query, StandardCharsets.UTF_8));
-        } catch (HttpStatusException | HttpTransportException ex) {
-            throw new APIException("Failed to search LRCLIB for: " + query, ex);
+            Duration sinceLast = Duration.between(lastRequest, Instant.now());
+            if (sinceLast.compareTo(REQUEST_GAP) < 0) {
+                Thread.sleep(REQUEST_GAP.minus(sinceLast));
+            }
+            return HoloHttp.getJsonArray(url);
+        } catch (HttpStatusException ex) {
+            if (ex.getStatusCode() == 429 || ex.getStatusCode() == 503) {
+                Duration retryAfter = Objects.requireNonNullElse(ex.getRetryAfter(), DEFAULT_RETRY_AFTER);
+                // Up to 30% jitter, as LRCLIB asks, so throttled clients don't all retry at once
+                long jitterPercent = ThreadLocalRandom.current().nextLong(31);
+                blockedUntil = Instant.now().plus(retryAfter.plus(retryAfter.multipliedBy(jitterPercent).dividedBy(100)));
+                throw new RateLimitedException(blockedUntil);
+            }
+            throw new APIException("LRCLIB request failed: " + url, ex);
+        } catch (HttpTransportException ex) {
+            throw new APIException("LRCLIB request failed: " + url, ex);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new APIException("Interrupted while waiting to request LRCLIB", ex);
+        } finally {
+            lastRequest = Instant.now();
         }
     }
 

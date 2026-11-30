@@ -10,6 +10,7 @@ import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import dev.zawarudo.holo.utils.exceptions.APIException;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.utils.TimeFormat;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,8 +30,6 @@ public class LyricsCmd extends AbstractMusicCommand implements ExecutableCommand
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
-
         if (!ctx.hasArgs()) {
             ctx.reply().errorEmbed("Please provide a song name to search for.");
             return;
@@ -41,6 +40,10 @@ public class LyricsCmd extends AbstractMusicCommand implements ExecutableCommand
         Optional<Lyrics> result;
         try {
             result = LrclibClient.search(ctx.argString());
+        } catch (LrclibClient.RateLimitedException ex) {
+            ctx.reply().errorEmbed("Too many lyrics requests right now. Please try again " + TimeFormat.RELATIVE.format(ex.getRetryAt()) + ".");
+            LOGGER.warn("LRCLIB is rate limiting the bot until {}.", ex.getRetryAt());
+            return;
         } catch (APIException ex) {
             ctx.reply().errorEmbed("Something went wrong while fetching the lyrics. Please try again in a few minutes!");
             LOGGER.error("Failed to fetch the lyrics for {}.", ctx.argString(), ex);
@@ -57,7 +60,6 @@ public class LyricsCmd extends AbstractMusicCommand implements ExecutableCommand
             .setTitle(Formatter.truncate(lyrics.track() + " by " + lyrics.artist(), MessageEmbed.TITLE_MAX_LENGTH))
             .setDescription(fitDescription(lyrics.text()))
             .setColor(getEmbedColor());
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder);
     }
 
