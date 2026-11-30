@@ -29,6 +29,7 @@ public class MusicModule implements CommandModule {
         registry.addCommand(new ClearCmd(eventWaiter), moduleId);
         registry.addCommand(new CloneCmd(), moduleId);
         registry.addCommand(new LoopCmd(), moduleId);
+        registry.addCommand(new LyricsCmd(), moduleId);
         registry.addCommand(new NowPlayingCmd(), moduleId);
         registry.addCommand(new PlayCmd(), moduleId);
         registry.addCommand(new QueueCmd(), moduleId);

@@ -245,13 +245,6 @@
             <version>13.13.0</version>
         </dependency>
 
-        <!-- JLyrics to browse lyrics and song information -->
-        <dependency>
-            <groupId>com.github.jagrosh</groupId>
-            <artifactId>JLyrics</artifactId>
-            <version>0f9ac5df83</version>
-        </dependency>
-
         <!-- Dependency for GitHub API -->
         <dependency>
             <groupId>org.kohsuke</groupId>
