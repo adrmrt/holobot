@@ -23,9 +23,7 @@ public class PingCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Pong!");
         builder.setDescription("Ping: `...` ms\nHeartbeat: `...` ms");
-        ctx.member().ifPresent(m ->
-            builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl())
-        );
+        ctx.addInvokerFooter(builder);
         long start = System.currentTimeMillis();
         Message message = ctx.channel().sendMessageEmbeds(builder.build()).complete();
         long ms = System.currentTimeMillis() - start;

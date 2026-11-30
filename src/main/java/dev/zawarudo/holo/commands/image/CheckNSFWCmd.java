@@ -120,6 +120,7 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
                 if (reply != null) {
                     reply.replyFiles(FileUpload.fromData(input, "check.png")).setEmbeds(builder.build()).queue();
                 } else {
+                    ctx.addInvokerFooter(builder);
                     ctx.channel().sendFiles(FileUpload.fromData(input, "check.png")).setEmbeds(builder.build()).queue();
                 }
                 input.close();
@@ -140,6 +141,7 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
             if (reply != null) {
                 reply.replyEmbeds(builder.build()).queue();
             } else {
+                ctx.addInvokerFooter(builder);
                 ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
                 }));
             }

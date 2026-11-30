@@ -56,7 +56,7 @@ public class WhoisCmd implements CommandMetadata, ExecutableCommand {
         Optional<Member> memberOptional = userResolver.resolveGuildMember(user, ctx);
 
         EmbedBuilder builder = setEmbedWithUserDetails(user, memberOptional.isPresent());
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getAvatarUrl()));
+        ctx.addInvokerFooter(builder);
 
         if (memberOptional.isEmpty()) {
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, ignored -> {

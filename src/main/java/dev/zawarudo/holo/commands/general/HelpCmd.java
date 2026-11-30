@@ -37,11 +37,11 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        boolean invokeDeleted = ctx.invocation().deleteInvokeIfPossible();
+        ctx.invocation().deleteInvokeIfPossible();
 
         // Send the full help page
         if (!ctx.hasArgs()) {
-            sendHelpPage(ctx, invokeDeleted);
+            sendHelpPage(ctx);
             return;
         }
 
@@ -49,26 +49,26 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
         // Given command doesn't exist
         if (!manager.isValidName(query)) {
-            sendCommandNotFound(ctx, query, invokeDeleted);
+            sendCommandNotFound(ctx, query);
             return;
         }
 
         // Help page for given command
-        sendHelpPageForCommand(ctx, manager.getCommand(query), invokeDeleted);
+        sendHelpPageForCommand(ctx, manager.getCommand(query));
     }
 
-    private void sendCommandNotFound(CommandContext ctx, String query, boolean invokeDeleted) {
+    private void sendCommandNotFound(CommandContext ctx, String query) {
         EmbedBuilder builder = new EmbedBuilder()
             .setTitle("Command not found")
             .setDescription("Please check for typos and try again!")
             .addField("Tried", Formatter.asCodeBlock(query), false);
 
-        ctx.addInvokerFooter(builder, invokeDeleted);
+        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
     }
 
-    private void sendHelpPage(CommandContext ctx, boolean invokeDeleted) {
+    private void sendHelpPage(CommandContext ctx) {
         String prefix = ctx.prefix().orElse("");
 
         EmbedBuilder builder = new EmbedBuilder()
@@ -95,7 +95,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
             builder.addField(category.getName(), Formatter.asCodeBlock(names), false);
         }
 
-        ctx.addInvokerFooter(builder, invokeDeleted);
+        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
@@ -133,7 +133,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
     /**
      * Sends the help page for a given command.
      */
-    private void sendHelpPageForCommand(CommandContext ctx, CommandMetadata cmd, boolean invokeDeleted) {
+    private void sendHelpPageForCommand(CommandContext ctx, CommandMetadata cmd) {
         String prefix = ctx.prefix().orElse("");
 
         EmbedBuilder builder = new EmbedBuilder()
@@ -165,7 +165,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
         }
 
         builder.setColor(cmd.getEmbedColor());
-        ctx.addInvokerFooter(builder, invokeDeleted);
+        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }

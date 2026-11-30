@@ -196,15 +196,22 @@ public final class CommandContext {
     }
 
     /**
-     * Names the invoker in the footer of the given embed, unless the embed replies to the invoking message.
-     * An embed never does both: a reply already shows who invoked the command,
-     * and once the invoking message is deleted, the footer is the only place that shows it.
-     *
-     * @param invokeDeleted the result of {@link Invocation#deleteInvokeIfPossible()}
+     * Names the invoker in the footer of an embed sent to the channel, which doesn't show the invoking message.
+     * For embeds sent with {@link #reply()}, use {@link #addInvokerFooterToReply(EmbedBuilder)}.
      */
-    public void addInvokerFooter(@NotNull EmbedBuilder builder, boolean invokeDeleted) {
-        if (invokeDeleted) {
-            member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), user().getEffectiveAvatarUrl()));
+    public void addInvokerFooter(@NotNull EmbedBuilder builder) {
+        member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), user().getEffectiveAvatarUrl()));
+    }
+
+    /**
+     * Names the invoker in the footer of an embed sent with {@link #reply()}, once the invoking message is deleted.
+     * An embed never shows the invoker twice: a reply already points to the invoking message,
+     * and once that message is deleted, the footer is the only place that shows who invoked the command.
+     * Call it after {@link Invocation#deleteInvokeIfPossible()}.
+     */
+    public void addInvokerFooterToReply(@NotNull EmbedBuilder builder) {
+        if (invocation.invokeDeleted()) {
+            addInvokerFooter(builder);
         }
     }
 
@@ -267,11 +274,14 @@ public final class CommandContext {
         /**
          * Deletes the message that triggered the command if the bot has permission to do so.
          * Silently no-ops otherwise.
-         *
-         * @return {@code true} if the delete was requested, {@code false} if replies still point to the message.
-         * @see CommandContext#addInvokerFooter(EmbedBuilder, boolean)
          */
-        boolean deleteInvokeIfPossible();
+        void deleteInvokeIfPossible();
+
+        /**
+         * Returns {@code true} once {@link #deleteInvokeIfPossible()} has requested the delete.
+         * Until then, replies point to the invoking message.
+         */
+        boolean invokeDeleted();
     }
 
     /**

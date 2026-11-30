@@ -62,7 +62,7 @@ public class PokemonTeamCmd implements CommandMetadata, ExecutableCommand {
 
             builder.setTitle("Random Pokémon Team");
             builder.setImage("attachment://pokemonteam.png");
-            ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+            ctx.addInvokerFooter(builder);
             FileUpload upload = FileUpload.fromData(input, "pokemonteam.png");
             ctx.channel().sendFiles(upload).setEmbeds(builder.build()).queue();
         } else {

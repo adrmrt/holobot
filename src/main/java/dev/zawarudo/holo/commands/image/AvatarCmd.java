@@ -58,7 +58,7 @@ public class AvatarCmd implements CommandMetadata, ExecutableCommand {
             ctx.channel().sendMessageEmbeds(embeds).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES));
         } else {
             builder.setColor(embedColor);
-            ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getAvatarUrl()));
+            ctx.addInvokerFooter(builder);
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, ignored -> {
             }));
         }

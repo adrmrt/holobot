@@ -64,7 +64,11 @@ public class FakeInvocation implements CommandContext.Invocation {
     }
 
     @Override
-    public boolean deleteInvokeIfPossible() {
+    public void deleteInvokeIfPossible() {
+    }
+
+    @Override
+    public boolean invokeDeleted() {
         return false;
     }
 }

@@ -86,7 +86,7 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        boolean invokeDeleted = ctx.invocation().deleteInvokeIfPossible();
+        ctx.invocation().deleteInvokeIfPossible();
 
         Request request;
         try {
@@ -117,7 +117,7 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle(String.format("Advent of Code %d Stats", year));
         builder.setImage("attachment://" + name);
-        ctx.addInvokerFooter(builder, invokeDeleted);
+        ctx.addInvokerFooter(builder);
 
         try (InputStream input = ImageOperations.toInputStream(image)) {
             FileUpload upload = FileUpload.fromData(input, name);

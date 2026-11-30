@@ -13,6 +13,7 @@ import java.util.List;
 public class MessageInvocation implements CommandContext.Invocation {
 
     private final @NotNull MessageReceivedEvent event;
+    private boolean invokeDeleted;
 
     public MessageInvocation(@NotNull MessageReceivedEvent event) {
         this.event = event;
@@ -80,10 +81,10 @@ public class MessageInvocation implements CommandContext.Invocation {
     }
 
     @Override
-    public boolean deleteInvokeIfPossible() {
+    public void deleteInvokeIfPossible() {
         // DMs cannot delete messages
         if (!inGuild()) {
-            return false;
+            return;
         }
 
         boolean canDelete = PermissionUtil.checkPermission(
@@ -92,7 +93,7 @@ public class MessageInvocation implements CommandContext.Invocation {
             Permission.MESSAGE_MANAGE
         );
 
-        if (!canDelete) return false;
+        if (!canDelete) return;
 
         event.getMessage()
             .delete()
@@ -102,6 +103,11 @@ public class MessageInvocation implements CommandContext.Invocation {
                 failure -> {
                 }
             );
-        return true;
+        invokeDeleted = true;
+    }
+
+    @Override
+    public boolean invokeDeleted() {
+        return invokeDeleted;
     }
 }

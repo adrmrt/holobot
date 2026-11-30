@@ -38,6 +38,7 @@ public class BugCmd implements CommandMetadata, ExecutableCommand {
         if (!ctx.hasArgs()) {
             eb.setTitle("Incorrect Usage");
             eb.setDescription("Please provide a description of the bug");
+            ctx.addInvokerFooter(eb);
             ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
@@ -50,6 +51,7 @@ public class BugCmd implements CommandMetadata, ExecutableCommand {
         } catch (IOException _) {
             eb.setTitle("Error");
             eb.setDescription("An error occurred while creating a GitHub ticket! Please try again later.");
+            ctx.addInvokerFooter(eb);
             ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
@@ -59,6 +61,7 @@ public class BugCmd implements CommandMetadata, ExecutableCommand {
 
         eb.setTitle("Bug Report Submitted");
         eb.setDescription("Thank you for reporting this bug! We will review it as soon as possible.");
+        ctx.addInvokerFooter(eb);
         ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
         }));
     }

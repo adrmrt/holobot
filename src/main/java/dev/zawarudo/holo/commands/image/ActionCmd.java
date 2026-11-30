@@ -103,7 +103,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
             .setDescription(getActionsAsString())
             .setColor(getEmbedColor());
 
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }

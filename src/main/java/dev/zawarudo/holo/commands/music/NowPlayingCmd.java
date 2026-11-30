@@ -30,7 +30,7 @@ public class NowPlayingCmd extends AbstractMusicCommand implements ExecutableCom
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle(Emote.SPEAKER_LOUD.getAsText() + " Track Information");
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooterToReply(builder);
 
         if (audioPlayer.getPlayingTrack() == null) {
             builder.setDescription("I'm not playing any tracks right now");

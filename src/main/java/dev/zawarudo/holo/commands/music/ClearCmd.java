@@ -49,13 +49,11 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
 
         MessageChannelUnion channel = ctx.channel();
         Color embedColor = getEmbedColor();
-        String footerText = "Invoked by " + member.getEffectiveName();
-        String footerIconUrl = ctx.user().getEffectiveAvatarUrl();
 
         // Owner can always clear
         if (ctx.isBotOwner()) {
             musicManager.resetVoting();
-            sendClearedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+            sendClearedEmbed(ctx, musicManager, embedColor);
             return;
         }
 
@@ -88,7 +86,7 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
         // User can clear without voting
         if (requiredVotes == 0) {
             musicManager.resetVoting();
-            sendClearedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+            sendClearedEmbed(ctx, musicManager, embedColor);
             return;
         }
 
@@ -119,7 +117,7 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
             }, evt -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
-                sendClearedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+                sendClearedEmbed(ctx, musicManager, embedColor);
             }, 1L, TimeUnit.MINUTES, () -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
@@ -127,15 +125,15 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
         });
     }
 
-    private void sendClearedEmbed(MessageChannelUnion channel, GuildMusicManager musicManager, Color embedColor, String footerText, String footerIconUrl) {
+    private void sendClearedEmbed(CommandContext ctx, GuildMusicManager musicManager, Color embedColor) {
         musicManager.clear();
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Queue Cleared");
         builder.setDescription("My queue is now empty");
         builder.setColor(embedColor);
-        builder.setFooter(footerText, footerIconUrl);
+        ctx.addInvokerFooter(builder);
 
-        EmbedUtils.sendTimed(channel, builder.build(), 30, TimeUnit.SECONDS);
+        EmbedUtils.sendTimed(ctx.channel(), builder.build(), 30, TimeUnit.SECONDS);
     }
 }

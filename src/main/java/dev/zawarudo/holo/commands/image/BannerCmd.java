@@ -23,7 +23,7 @@ public class BannerCmd implements CommandMetadata, ExecutableCommand {
 
         Guild guild = ctx.guild().orElseThrow();
         EmbedBuilder builder = new EmbedBuilder();
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getAvatarUrl()));
+        ctx.addInvokerFooter(builder);
 
         String bannerUrl = guild.getBannerUrl();
 
