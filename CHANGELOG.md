@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.0](https://github.com/adrmrt/holobot/compare/v3.11.0...v3.12.0) (2026-11-30)
+
+
+### Features
+
+* **aoc:** add effort, pace and timeline charts ([#296](https://github.com/adrmrt/holobot/issues/296)) ([925cf5c](https://github.com/adrmrt/holobot/commit/925cf5c46e7e908cac619f731eaf4b6cd87e3ec5))
+
 ## [3.11.0](https://github.com/adrmrt/holobot/compare/v3.10.5...v3.11.0) (2026-11-29)
 
 
