@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.13.0](https://github.com/adrmrt/holobot/compare/v3.12.0...v3.13.0) (2026-11-30)
+
+
+### Features
+
+* **music:** bring back lyrics command using LRCLIB ([#299](https://github.com/adrmrt/holobot/issues/299)) ([f43f4a6](https://github.com/adrmrt/holobot/commit/f43f4a610efb44880cf5a1edd7d600d53cb62e50))
+
+
+### Bug Fixes
+
+* name the invoker exactly once in command embeds ([1d31572](https://github.com/adrmrt/holobot/commit/1d31572e379dd66ad79074104014626c2d8b1e85))
+
 ## [3.12.0](https://github.com/adrmrt/holobot/compare/v3.11.0...v3.12.0) (2026-11-30)
 
 
