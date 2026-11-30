@@ -37,11 +37,11 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
+        boolean invokeDeleted = ctx.invocation().deleteInvokeIfPossible();
 
         // Send the full help page
         if (!ctx.hasArgs()) {
-            sendHelpPage(ctx);
+            sendHelpPage(ctx, invokeDeleted);
             return;
         }
 
@@ -49,26 +49,26 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
         // Given command doesn't exist
         if (!manager.isValidName(query)) {
-            sendCommandNotFound(ctx, query);
+            sendCommandNotFound(ctx, query, invokeDeleted);
             return;
         }
 
         // Help page for given command
-        sendHelpPageForCommand(ctx, manager.getCommand(query));
+        sendHelpPageForCommand(ctx, manager.getCommand(query), invokeDeleted);
     }
 
-    private void sendCommandNotFound(CommandContext ctx, String query) {
+    private void sendCommandNotFound(CommandContext ctx, String query, boolean invokeDeleted) {
         EmbedBuilder builder = new EmbedBuilder()
             .setTitle("Command not found")
             .setDescription("Please check for typos and try again!")
             .addField("Tried", Formatter.asCodeBlock(query), false);
 
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooter(builder, invokeDeleted);
 
         ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
     }
 
-    private void sendHelpPage(CommandContext ctx) {
+    private void sendHelpPage(CommandContext ctx, boolean invokeDeleted) {
         String prefix = ctx.prefix().orElse("");
 
         EmbedBuilder builder = new EmbedBuilder()
@@ -95,7 +95,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
             builder.addField(category.getName(), Formatter.asCodeBlock(names), false);
         }
 
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooter(builder, invokeDeleted);
 
         ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
@@ -133,7 +133,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
     /**
      * Sends the help page for a given command.
      */
-    private void sendHelpPageForCommand(CommandContext ctx, CommandMetadata cmd) {
+    private void sendHelpPageForCommand(CommandContext ctx, CommandMetadata cmd, boolean invokeDeleted) {
         String prefix = ctx.prefix().orElse("");
 
         EmbedBuilder builder = new EmbedBuilder()
@@ -165,7 +165,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
         }
 
         builder.setColor(cmd.getEmbedColor());
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooter(builder, invokeDeleted);
 
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }

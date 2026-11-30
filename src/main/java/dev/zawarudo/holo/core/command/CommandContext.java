@@ -195,6 +195,19 @@ public final class CommandContext {
         return Optional.ofNullable(invocation.message());
     }
 
+    /**
+     * Names the invoker in the footer of the given embed, unless the embed replies to the invoking message.
+     * An embed never does both: a reply already shows who invoked the command,
+     * and once the invoking message is deleted, the footer is the only place that shows it.
+     *
+     * @param invokeDeleted the result of {@link Invocation#deleteInvokeIfPossible()}
+     */
+    public void addInvokerFooter(@NotNull EmbedBuilder builder, boolean invokeDeleted) {
+        if (invokeDeleted) {
+            member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), user().getEffectiveAvatarUrl()));
+        }
+    }
+
     /** Returns the number of arguments provided. */
     public int argCount() {
         return args.size();
@@ -254,8 +267,11 @@ public final class CommandContext {
         /**
          * Deletes the message that triggered the command if the bot has permission to do so.
          * Silently no-ops otherwise.
+         *
+         * @return {@code true} if the delete was requested, {@code false} if replies still point to the message.
+         * @see CommandContext#addInvokerFooter(EmbedBuilder, boolean)
          */
-        void deleteInvokeIfPossible();
+        boolean deleteInvokeIfPossible();
     }
 
     /**

@@ -58,6 +58,12 @@ class Theme {
     private String oneStarColor;
     @SerializedName("no_stars_color")
     private String noStarsColor;
+    /**
+     * Colors for data other than stars, so the star colors keep their meaning. Ordered for sequences,
+     * e.g. from early to late.
+     */
+    @SerializedName("series_colors")
+    private List<String> seriesColors;
 
     public String getName() {
         return name;
@@ -85,5 +91,9 @@ class Theme {
 
     public Color getNoStarsColor() {
         return Color.decode(noStarsColor);
+    }
+
+    public Color getSeriesColor(int index) {
+        return Color.decode(seriesColors.get(index));
     }
 }

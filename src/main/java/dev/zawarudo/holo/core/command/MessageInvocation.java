@@ -80,10 +80,10 @@ public class MessageInvocation implements CommandContext.Invocation {
     }
 
     @Override
-    public void deleteInvokeIfPossible() {
+    public boolean deleteInvokeIfPossible() {
         // DMs cannot delete messages
         if (!inGuild()) {
-            return;
+            return false;
         }
 
         boolean canDelete = PermissionUtil.checkPermission(
@@ -92,7 +92,7 @@ public class MessageInvocation implements CommandContext.Invocation {
             Permission.MESSAGE_MANAGE
         );
 
-        if (!canDelete) return;
+        if (!canDelete) return false;
 
         event.getMessage()
             .delete()
@@ -102,5 +102,6 @@ public class MessageInvocation implements CommandContext.Invocation {
                 failure -> {
                 }
             );
+        return true;
     }
 }
