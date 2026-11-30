@@ -66,6 +66,7 @@ public class UpscaleCmd implements CommandMetadata, ExecutableCommand {
         embedBuilder.setTitle("Upscaled Image");
         embedBuilder.setImage(imageUrl);
         embedBuilder.setColor(getEmbedColor());
+        ctx.addInvokerFooter(embedBuilder);
         ctx.channel().sendMessageEmbeds(embedBuilder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, _ -> {
         }));
     }

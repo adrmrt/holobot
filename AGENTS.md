@@ -6,11 +6,8 @@ When you add a capability to `CommandContext` that needs bot-wide config or a si
 Keep the constructor for per-invocation data, because `CommandContextFactory` and command tests construct `CommandContext` directly.
 
 An embed shows who invoked the command exactly once.
-It either replies to the invoking message or, once the bot has deleted that message, names the invoker in its footer.
-Pass the result of `ctx.invocation().deleteInvokeIfPossible()` to `ctx.addInvokerFooter(builder, invokeDeleted)`.
-These commands still set the "Invoked by" footer by hand.
-When you change one, switch it to the helper and remove it from this list:
-`ActionCmd`, `AvatarCmd`, `BannerCmd`, `BotInfoCmd`, `ClearCmd`, `CloneCmd`, `ConfigCmd`, `InspiroCmd`, `NowPlayingCmd`, `PaletteCmd`, `PingCmd`, `PlayCmd`, `PokemonTeamCmd`, `QueueCmd`, `ServerInfoCmd`, `ServerRolesCmd`, `SkipCmd`, `WhoisCmd`.
+For an embed sent with `ctx.reply()`, call `ctx.addInvokerFooterToReply(builder)`: the reply points to the invoking message, so the footer only appears once the bot has deleted that message.
+For an embed sent straight to the channel, call `ctx.addInvokerFooter(builder)`.
 
 ## Tests
 

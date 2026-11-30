@@ -44,7 +44,7 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Queue");
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooterToReply(builder);
 
         if (queue.isEmpty()) {
             builder.setDescription("My queue is empty!");
@@ -89,7 +89,7 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Queue History");
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooterToReply(builder);
 
         if (history == null || history.isEmpty()) {
             builder.setDescription("I didn't play any tracks recently!");

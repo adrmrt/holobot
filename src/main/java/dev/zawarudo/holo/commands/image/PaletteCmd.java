@@ -68,7 +68,7 @@ public class PaletteCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Color Palette");
         builder.setThumbnail(url.get());
         builder.setImage("attachment://" + name);
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooter(builder);
 
         ColorResult result;
         InputStream imageStream;

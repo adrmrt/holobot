@@ -42,7 +42,7 @@ public class PlayCmd extends AbstractMusicCommand implements ExecutableCommand {
         Member member = ctx.member().orElseThrow();
 
         EmbedBuilder builder = new EmbedBuilder();
-        builder.setFooter("Invoked by " + member.getEffectiveName(), ctx.user().getEffectiveAvatarUrl());
+        ctx.addInvokerFooter(builder);
         builder.setColor(getEmbedColor());
 
         if (!isUserInAudioChannel(member)) {

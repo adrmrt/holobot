@@ -57,7 +57,7 @@ public class ServerInfoCmd implements CommandMetadata, ExecutableCommand {
             builder.setImage(guild.getSplashUrl().replace(".png", ".webp") + "?size=4096");
         }
 
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getAvatarUrl()));
+        ctx.addInvokerFooter(builder);
         ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, ignored -> {
         }));
     }

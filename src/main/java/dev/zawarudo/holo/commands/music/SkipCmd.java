@@ -50,13 +50,11 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
 
         MessageChannelUnion channel = ctx.channel();
         Color embedColor = getEmbedColor();
-        String footerText = "Invoked by " + member.getEffectiveName();
-        String footerIconUrl = ctx.user().getEffectiveAvatarUrl();
 
         // Bot owner can always skip
         if (ctx.isBotOwner()) {
             musicManager.resetVoting();
-            sendSkippedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+            sendSkippedEmbed(ctx, musicManager, embedColor);
             return;
         }
 
@@ -89,7 +87,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         // User can skip without voting
         if (requiredVotes == 0) {
             musicManager.resetVoting();
-            sendSkippedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+            sendSkippedEmbed(ctx, musicManager, embedColor);
             return;
         }
 
@@ -120,7 +118,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
             }, evt -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
-                sendSkippedEmbed(channel, musicManager, embedColor, footerText, footerIconUrl);
+                sendSkippedEmbed(ctx, musicManager, embedColor);
             }, 1L, TimeUnit.MINUTES, () -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
@@ -128,7 +126,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         });
     }
 
-    private void sendSkippedEmbed(MessageChannelUnion channel, GuildMusicManager musicManager, Color embedColor, String footerText, String footerIconUrl) {
+    private void sendSkippedEmbed(CommandContext ctx, GuildMusicManager musicManager, Color embedColor) {
         musicManager.scheduler.playNext();
 
         EmbedBuilder builder = new EmbedBuilder();
@@ -136,8 +134,8 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         builder.setDescription(musicManager.audioPlayer.getPlayingTrack() == null ? "Nothing to play next!"
             : "Now playing: `" + musicManager.audioPlayer.getPlayingTrack().getInfo().title + "`");
         builder.setColor(embedColor);
-        builder.setFooter(footerText, footerIconUrl);
+        ctx.addInvokerFooter(builder);
 
-        EmbedUtils.sendTimed(channel, builder.build(), 30, TimeUnit.SECONDS);
+        EmbedUtils.sendTimed(ctx.channel(), builder.build(), 30, TimeUnit.SECONDS);
     }
 }

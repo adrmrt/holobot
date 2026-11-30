@@ -24,7 +24,7 @@ public class ServerRolesCmd implements CommandMetadata, ExecutableCommand {
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Roles of " + ctx.guild().orElseThrow().getName());
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getAvatarUrl()));
+        ctx.addInvokerFooter(builder);
 
         List<Role> roles = ctx.guild().orElseThrow().getRoles();
 

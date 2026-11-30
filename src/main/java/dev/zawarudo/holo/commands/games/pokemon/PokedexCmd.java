@@ -37,6 +37,7 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
         if (!ctx.hasArgs()) {
             builder.setTitle("Incorrect Usage");
             builder.setDescription("Please provide a name or a Pokédex id!");
+            ctx.addInvokerFooter(builder);
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(15, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
@@ -52,12 +53,14 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
         } catch (APIException ex) {
             builder.setTitle("Error");
             builder.setDescription("Something went wrong. Please try again in a few minutes!");
+            ctx.addInvokerFooter(builder);
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
         } catch (NotFoundException ex) {
             builder.setTitle("Error");
             builder.setDescription("Pokémon not found. Please check for typos or that you used the right Pokédex id!");
+            ctx.addInvokerFooter(builder);
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
@@ -82,6 +85,7 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
         } catch (APIException e) {
             builder.setTitle("Error");
             builder.setDescription("Something went wrong. Please try again in a few minutes!");
+            ctx.addInvokerFooter(builder);
             ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
             }));
             return;
@@ -112,6 +116,7 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
             builder.addField("Evolution", evolutionChain, false);
         }
         builder.setColor(getColor(species.getColor()));
+        ctx.addInvokerFooter(builder);
         ctx.channel().sendMessageEmbeds(builder.build()).queue();
     }
 

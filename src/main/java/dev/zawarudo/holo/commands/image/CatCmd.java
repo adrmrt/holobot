@@ -76,6 +76,7 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your cat!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
+        ctx.addInvokerFooter(builder);
         ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
         }));
     }
@@ -94,6 +95,7 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Available cat breeds");
         builder.setDescription(list);
         builder.setColor(getEmbedColor());
+        ctx.addInvokerFooter(builder);
         ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
         }));
     }
@@ -112,6 +114,7 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your " + breed.name() + "!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
+        ctx.addInvokerFooter(builder);
         ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
         }));
     }

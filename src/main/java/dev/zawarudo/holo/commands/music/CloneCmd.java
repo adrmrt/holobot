@@ -48,7 +48,7 @@ public class CloneCmd extends AbstractMusicCommand implements ExecutableCommand 
         builder.addField("Link", "[Open](" + current.getInfo().uri + ")", false);
         builder.setColor(getEmbedColor());
 
-        ctx.member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), ctx.user().getEffectiveAvatarUrl()));
+        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }

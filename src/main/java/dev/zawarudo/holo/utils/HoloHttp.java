@@ -1,5 +1,6 @@
 package dev.zawarudo.holo.utils;
 
+import com.google.common.primitives.Longs;
 import com.google.gson.*;
 import dev.zawarudo.holo.utils.exceptions.HttpStatusException;
 import dev.zawarudo.holo.utils.exceptions.HttpTransportException;
@@ -171,7 +172,16 @@ public final class HoloHttp {
         int code = res.statusCode();
         if (code >= 200 && code < 300) return;
 
-        throw new HttpStatusException(url, code, snippet(res.body(), 400));
+        throw new HttpStatusException(url, code, snippet(res.body(), 400),
+            parseRetryAfter(res.headers().firstValue("Retry-After").orElse(null)));
+    }
+
+    /**
+     * Parses a {@code Retry-After} header given in seconds. The HTTP-date form is not supported and gives {@code null}.
+     */
+    static @Nullable Duration parseRetryAfter(@Nullable String value) {
+        Long seconds = value == null ? null : Longs.tryParse(value.strip());
+        return seconds == null || seconds < 0 ? null : Duration.ofSeconds(seconds);
     }
 
     private static @NotNull String snippet(@Nullable String s, int max) {
