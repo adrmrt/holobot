@@ -6,14 +6,12 @@ import dev.zawarudo.holo.core.command.CommandContext;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
-import dev.zawarudo.holo.utils.EmbedUtils;
 import dev.zawarudo.holo.utils.Emote;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
-import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent;
 import org.jetbrains.annotations.NotNull;
 
@@ -48,13 +46,12 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
             return;
         }
 
-        MessageChannelUnion channel = ctx.channel();
         Color embedColor = getEmbedColor();
 
         // Bot owner can always skip
         if (ctx.isBotOwner()) {
             musicManager.resetVoting();
-            sendSkippedEmbed(ctx, musicManager, embedColor);
+            sendSkippedEmbed(ctx.reply(), musicManager, embedColor);
             return;
         }
 
@@ -87,16 +84,17 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         // User can skip without voting
         if (requiredVotes == 0) {
             musicManager.resetVoting();
-            sendSkippedEmbed(ctx, musicManager, embedColor);
+            sendSkippedEmbed(ctx.reply(), musicManager, embedColor);
             return;
         }
 
         EmbedBuilder builder = new EmbedBuilder();
-        builder.setTitle(member.getEffectiveName() + " requested a skip");
+        builder.setTitle("Vote to skip the current track");
         builder.setDescription("Upvote to skip current track\n`" + requiredVotes + "` upvotes are required");
         builder.setColor(embedColor);
 
-        channel.sendMessageEmbeds(builder.build()).queue(msg -> {
+        CommandContext.Reply reply = ctx.reply();
+        reply.embed(builder).thenAccept(msg -> {
             msg.addReaction(Emote.ARROW_UP.getAsEmoji()).queue(v -> {
             }, err -> {
             });
@@ -118,7 +116,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
             }, evt -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
-                sendSkippedEmbed(ctx, musicManager, embedColor);
+                sendSkippedEmbed(reply, musicManager, embedColor);
             }, 1L, TimeUnit.MINUTES, () -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
@@ -126,7 +124,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         });
     }
 
-    private void sendSkippedEmbed(CommandContext ctx, GuildMusicManager musicManager, Color embedColor) {
+    private void sendSkippedEmbed(CommandContext.Reply reply, GuildMusicManager musicManager, Color embedColor) {
         musicManager.scheduler.playNext();
 
         EmbedBuilder builder = new EmbedBuilder();
@@ -134,8 +132,7 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
         builder.setDescription(musicManager.audioPlayer.getPlayingTrack() == null ? "Nothing to play next!"
             : "Now playing: `" + musicManager.audioPlayer.getPlayingTrack().getInfo().title + "`");
         builder.setColor(embedColor);
-        ctx.addInvokerFooter(builder);
 
-        EmbedUtils.sendTimed(ctx.channel(), builder.build(), 30, TimeUnit.SECONDS);
+        reply.embed(builder.build(), 30, TimeUnit.SECONDS);
     }
 }

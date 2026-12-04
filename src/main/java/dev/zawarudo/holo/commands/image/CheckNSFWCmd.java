@@ -51,9 +51,14 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
-
         Message reply = ctx.message().map(Message::getReferencedMessage).orElse(null);
+        boolean advanced = ctx.hasArgs() && (ctx.args().getFirst().equals("advanced") || ctx.args().getFirst().equals("adv"));
+
+        // The advanced check posts a lasting image, so it keeps the invoke to reply to
+        if (reply != null || !advanced) {
+            ctx.invocation().deleteInvokeIfPossible();
+        }
+
         Optional<String> imageUrl = reply != null
             ? imageResolver.resolveImageUrl(reply)
             : imageResolver.resolveImageUrl(ctx.message().orElseThrow());
@@ -74,7 +79,7 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
         }
 
         // Advanced Check
-        if (ctx.hasArgs() && (ctx.args().getFirst().equals("advanced") || ctx.args().getFirst().equals("adv"))) {
+        if (advanced) {
             try {
                 double score = obj.getAsJsonObject("output").get("nsfw_score").getAsDouble();
                 String scoreString = String.format("%.2f", score * 100.0);
@@ -118,10 +123,10 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
 
                 InputStream input = ImageOperations.toInputStream(img);
                 if (reply != null) {
+                    ctx.addInvokerFooter(builder);
                     reply.replyFiles(FileUpload.fromData(input, "check.png")).setEmbeds(builder.build()).queue();
                 } else {
-                    ctx.addInvokerFooter(builder);
-                    ctx.channel().sendFiles(FileUpload.fromData(input, "check.png")).setEmbeds(builder.build()).queue();
+                    ctx.reply().embed(builder, FileUpload.fromData(input, "check.png"));
                 }
                 input.close();
             } catch (IOException _) {
@@ -139,11 +144,10 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
             builder.setDescription("Your image is `" + scoreString + "` likely to contain NSFW elements");
 
             if (reply != null) {
+                ctx.addInvokerFooter(builder);
                 reply.replyEmbeds(builder.build()).queue();
             } else {
-                ctx.addInvokerFooter(builder);
-                ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
-                }));
+                ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
             }
         }
     }

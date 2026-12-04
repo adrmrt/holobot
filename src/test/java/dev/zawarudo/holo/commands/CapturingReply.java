@@ -2,14 +2,18 @@ package dev.zawarudo.holo.commands;
 
 import dev.zawarudo.holo.core.command.CommandContext;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.utils.FileUpload;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
  * Capturing Reply for use in command unit tests. Records the last call made to
  * each reply method so tests can assert on it.
+ * Returned futures never complete, as if Discord never answered.
  */
 public class CapturingReply implements CommandContext.Reply {
 
@@ -22,26 +26,29 @@ public class CapturingReply implements CommandContext.Reply {
     }
 
     @Override
-    public void text(@NotNull String content) {
+    public CompletableFuture<Message> text(@NotNull String content) {
         lastText = content;
+        return new CompletableFuture<>();
     }
 
     @Override
-    public void embed(@NotNull EmbedBuilder embed) {
+    public CompletableFuture<Message> embed(@NotNull EmbedBuilder embed, @NotNull FileUpload... files) {
         lastEmbed = embed.build();
+        return new CompletableFuture<>();
     }
 
     @Override
-    public void embed(@NotNull MessageEmbed embed, int duration, TimeUnit unit) {
+    public CompletableFuture<Message> embed(@NotNull MessageEmbed embed, int duration, TimeUnit unit) {
+        lastEmbed = embed;
+        return new CompletableFuture<>();
     }
 
     @Override
-    public void embedAndDeleteInvoke(@NotNull CommandContext ctx, @NotNull MessageEmbed embed, int duration, TimeUnit unit) {
+    public void file(@NotNull FileUpload file) {
     }
 
     @Override
-    public void errorEmbed(@NotNull String content) {
-        lastError = content;
+    public void embedAndDeleteInvoke(@NotNull MessageEmbed embed, int duration, TimeUnit unit) {
     }
 
     @Override

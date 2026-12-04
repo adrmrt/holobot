@@ -59,7 +59,6 @@ public class Mce2TpsCmd implements CommandMetadata, ExecutableCommand {
         builder.setColor(getEmbedColor());
         builder.setDescription("```\n" + stripColorCodes(response) + "\n```");
         ctx.reply().embed(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue();
     }
 
     /**

@@ -84,7 +84,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .addField("NSFW", Formatter.asCodeBlock(cfg.isNSFWEnabled() ? "Enabled" : "Disabled"), true)
             .addField("Modules", Formatter.asCodeBlock(prefix + "config modules"), false);
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 
@@ -101,7 +100,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             )
             .addField("Current Prefix", Formatter.asCodeBlock(prefix), false);
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 
@@ -113,7 +111,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setTitle("Prefix Changed")
             .addField("New Prefix", Formatter.asCodeBlock(newPrefix), false);
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
         saveChanges(ctx, cfg);
     }
@@ -133,7 +130,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             )
             .addField("Status", Formatter.asCodeBlock(cfg.isNSFWEnabled() ? "Enabled" : "Disabled"), false);
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 
@@ -145,7 +141,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setTitle("NSFW Config Changed")
             .setDescription("NSFW commands are now **" + (nsfw ? "enabled" : "disabled") + "**.");
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
         saveChanges(ctx, cfg);
     }
@@ -171,7 +166,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             builder.addField("No modules", "No modules registered.", false);
         }
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 
@@ -183,7 +177,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
                 .setTitle("Missing module id")
                 .setDescription("Usage:\n" + Formatter.asCodeBlock(prefix + "config module <moduleId>"));
 
-            ctx.addInvokerFooterToReply(builder);
             ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
             return;
         }
@@ -200,7 +193,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
                         Formatter.asCodeBlock(prefix + "config modules")
                 );
 
-            ctx.addInvokerFooterToReply(builder);
             ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
             return;
         }
@@ -211,7 +203,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
                 .setTitle("Module not registered")
                 .setDescription("Module `" + moduleId.id() + "` is known but not registered.");
 
-            ctx.addInvokerFooterToReply(builder);
             ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
             return;
         }
@@ -228,7 +219,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
                 false
             );
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 
@@ -242,7 +232,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setDescription("My configuration for this server has been reset to the default settings.")
             .addField("Prefix", Formatter.asCodeBlock(prefix), false);
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
 
         saveChanges(ctx, newCfg);
@@ -254,7 +243,6 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setDescription(String.format("I don't know a configuration with the name `%s`. To see a " +
                 "list of configurations, use the following command:```%sconfig```", ctx.args().getFirst(), cfg.getPrefix()));
 
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }
 

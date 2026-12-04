@@ -6,14 +6,12 @@ import dev.zawarudo.holo.core.command.CommandContext;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
-import dev.zawarudo.holo.utils.EmbedUtils;
 import dev.zawarudo.holo.utils.Emote;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.unions.AudioChannelUnion;
-import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.message.react.MessageReactionAddEvent;
 import org.jetbrains.annotations.NotNull;
 
@@ -47,13 +45,12 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
             return;
         }
 
-        MessageChannelUnion channel = ctx.channel();
         Color embedColor = getEmbedColor();
 
         // Owner can always clear
         if (ctx.isBotOwner()) {
             musicManager.resetVoting();
-            sendClearedEmbed(ctx, musicManager, embedColor);
+            sendClearedEmbed(ctx.reply(), musicManager, embedColor);
             return;
         }
 
@@ -86,16 +83,17 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
         // User can clear without voting
         if (requiredVotes == 0) {
             musicManager.resetVoting();
-            sendClearedEmbed(ctx, musicManager, embedColor);
+            sendClearedEmbed(ctx.reply(), musicManager, embedColor);
             return;
         }
 
         EmbedBuilder builder = new EmbedBuilder();
-        builder.setTitle(member.getEffectiveName() + " requested to clear the queue");
+        builder.setTitle("Vote to clear the queue");
         builder.setDescription("Upvote to clear the queue\n`" + requiredVotes + "` upvotes are required");
         builder.setColor(embedColor);
 
-        channel.sendMessageEmbeds(builder.build()).queue(msg -> {
+        CommandContext.Reply reply = ctx.reply();
+        reply.embed(builder).thenAccept(msg -> {
             msg.addReaction(Emote.ARROW_UP.getAsEmoji()).queue(v -> {
             }, err -> {
             });
@@ -117,7 +115,7 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
             }, evt -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
-                sendClearedEmbed(ctx, musicManager, embedColor);
+                sendClearedEmbed(reply, musicManager, embedColor);
             }, 1L, TimeUnit.MINUTES, () -> {
                 msg.delete().queue();
                 musicManager.resetVoting();
@@ -125,15 +123,14 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
         });
     }
 
-    private void sendClearedEmbed(CommandContext ctx, GuildMusicManager musicManager, Color embedColor) {
+    private void sendClearedEmbed(CommandContext.Reply reply, GuildMusicManager musicManager, Color embedColor) {
         musicManager.clear();
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Queue Cleared");
         builder.setDescription("My queue is now empty");
         builder.setColor(embedColor);
-        ctx.addInvokerFooter(builder);
 
-        EmbedUtils.sendTimed(ctx.channel(), builder.build(), 30, TimeUnit.SECONDS);
+        reply.embed(builder.build(), 30, TimeUnit.SECONDS);
     }
 }

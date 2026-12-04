@@ -85,9 +85,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setDescription("It's a **" + getFormattedName(breed) + "**!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
 
     private void sendBreedListEmbed(CommandContext ctx) {
@@ -96,9 +94,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Available dog breeds");
         builder.setDescription(s);
         builder.setColor(getEmbedColor());
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
 
     private void sendDogImageEmbed(CommandContext ctx, String breed) {
@@ -117,9 +113,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your " + getFormattedName(breed) + "!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
 
     /**

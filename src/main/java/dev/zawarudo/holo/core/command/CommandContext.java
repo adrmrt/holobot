@@ -6,6 +6,7 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
+import net.dv8tion.jda.api.utils.FileUpload;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -196,22 +198,18 @@ public final class CommandContext {
     }
 
     /**
-     * Names the invoker in the footer of an embed sent to the channel, which doesn't show the invoking message.
-     * For embeds sent with {@link #reply()}, use {@link #addInvokerFooterToReply(EmbedBuilder)}.
+     * Names the invoker in the footer of an embed sent without {@link #reply()},
+     * such as a reply to a message the invoker replied to.
+     * {@link #reply()} adds this footer itself whenever it sends to the channel.
      */
     public void addInvokerFooter(@NotNull EmbedBuilder builder) {
-        member().ifPresent(m -> builder.setFooter("Invoked by " + m.getEffectiveName(), user().getEffectiveAvatarUrl()));
+        addInvokerFooter(builder, invocation);
     }
 
-    /**
-     * Names the invoker in the footer of an embed sent with {@link #reply()}, once the invoking message is deleted.
-     * An embed never shows the invoker twice: a reply already points to the invoking message,
-     * and once that message is deleted, the footer is the only place that shows who invoked the command.
-     * Call it after {@link Invocation#deleteInvokeIfPossible()}.
-     */
-    public void addInvokerFooterToReply(@NotNull EmbedBuilder builder) {
-        if (invocation.invokeDeleted()) {
-            addInvokerFooter(builder);
+    static void addInvokerFooter(@NotNull EmbedBuilder builder, @NotNull Invocation invocation) {
+        Member member = invocation.member();
+        if (member != null) {
+            builder.setFooter("Invoked by " + member.getEffectiveName(), invocation.user().getEffectiveAvatarUrl());
         }
     }
 
@@ -279,7 +277,7 @@ public final class CommandContext {
 
         /**
          * Returns {@code true} once {@link #deleteInvokeIfPossible()} has requested the delete.
-         * Until then, replies point to the invoking message.
+         * Until then, {@link Reply} replies to the invoking message; afterwards it sends to the channel.
          */
         boolean invokeDeleted();
     }
@@ -299,6 +297,8 @@ public final class CommandContext {
      *
      * <p>Implementations handle the difference between message-based and
      * interaction-based replies transparently.
+     * Methods that return a future complete it with the sent message once Discord accepts it.
+     * The future never completes if sending fails; JDA logs that failure.
      */
     public interface Reply {
 
@@ -306,10 +306,10 @@ public final class CommandContext {
         void typing();
 
         /** Sends a plain-text message. */
-        void text(@NotNull String content);
+        CompletableFuture<Message> text(@NotNull String content);
 
-        /** Sends an embed. */
-        void embed(@NotNull EmbedBuilder embed);
+        /** Sends an embed, with the given files attached. */
+        CompletableFuture<Message> embed(@NotNull EmbedBuilder embed, @NotNull FileUpload... files);
 
         /**
          * Sends an embed and deletes it after the given duration.
@@ -318,17 +318,19 @@ public final class CommandContext {
          * @param duration how long to wait before deletion
          * @param unit     the time unit for {@code duration}
          */
-        void embed(@NotNull MessageEmbed embed, int duration, TimeUnit unit);
+        CompletableFuture<Message> embed(@NotNull MessageEmbed embed, int duration, TimeUnit unit);
+
+        /** Sends a file without an embed. */
+        void file(@NotNull FileUpload file);
 
         /**
          * Sends an embed and deletes both the reply and the invoking message after the given duration.
          *
-         * @param ctx      the current context (used to delete the invoke message)
          * @param embed    the embed to send
          * @param duration how long to wait before deletion
          * @param unit     the time unit for {@code duration}
          */
-        void embedAndDeleteInvoke(@NotNull CommandContext ctx, @NotNull MessageEmbed embed, int duration, TimeUnit unit);
+        void embedAndDeleteInvoke(@NotNull MessageEmbed embed, int duration, TimeUnit unit);
 
         /**
          * Sends an ephemeral text message. Falls back to a regular message in contexts
@@ -338,8 +340,10 @@ public final class CommandContext {
             text(content);
         }
 
-        /** Sends a pre-styled error embed containing the given message. */
-        void errorEmbed(@NotNull String content);
+        /** Sends a pre-styled error embed containing the given message and deletes it after a delay. */
+        default void errorEmbed(@NotNull String content) {
+            errorEmbed(content, true);
+        }
 
         /**
          * Sends a pre-styled error embed containing the given message.

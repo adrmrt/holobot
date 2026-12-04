@@ -52,8 +52,6 @@ public class InspiroCmd implements CommandMetadata, ExecutableCommand {
             .setImage(imageUrl)
             .setColor(getEmbedColor());
 
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
     }
 }

@@ -58,7 +58,7 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             Optional<CustomEmoji> emojiOptional = emoteManager.getEmoteByName(emoteName);
 
             if (emojiOptional.isEmpty()) {
-                ctx.message().ifPresent(m -> m.reply(String.format("Emote not found: %s", emoteName)).queue());
+                ctx.reply().text(String.format("Emote not found: %s", emoteName));
                 return;
             }
 
@@ -67,10 +67,10 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
                 Webhook webhook = getWebhook(ctx.channel() instanceof TextChannel tc ? tc : null, ctx.member().orElseThrow());
                 webhook.sendMessage(emojiOptional.get().getImageUrl()).queue(m -> webhook.delete().queue());
             } catch (IOException e) {
-                ctx.channel().sendMessage(e.getMessage()).queue();
+                ctx.reply().text(e.getMessage());
             }
         } catch (SQLException e) {
-            ctx.channel().sendMessage(e.getMessage()).queue();
+            ctx.reply().text(e.getMessage());
         }
     }
 
@@ -83,7 +83,7 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             List<CustomEmoji> emotes = emoteManager.searchEmotesByName(keyword);
 
             if (emotes.isEmpty()) {
-                ctx.message().ifPresent(m -> m.reply(String.format("No emotes found for searched name: %s", keyword)).queue());
+                ctx.reply().text(String.format("No emotes found for searched name: %s", keyword));
                 return;
             }
 
@@ -91,11 +91,13 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             String resultsMessage = emotes.stream().map(CustomEmoji::getName).collect(Collectors.joining("\n"));
             List<String> chunks = splitMessage(resultsMessage);
 
+            // Only the results delete themselves, so the other messages keep the invoke to reply to
+            ctx.invocation().deleteInvokeIfPossible();
             for (String chunk : chunks) {
-                ctx.message().ifPresent(m -> m.reply(chunk).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES)));
+                ctx.reply().text(chunk).thenAccept(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES));
             }
         } catch (SQLException e) {
-            ctx.channel().sendMessage(e.getMessage()).queue();
+            ctx.reply().text(e.getMessage());
         }
     }
 
@@ -107,9 +109,9 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
 
         try {
             emoteManager.renameEmote(emote, newName);
-            ctx.message().ifPresent(m -> m.reply(String.format("The emote `%s` has been successfully renamed to `%s`", emote, newName)).queue());
+            ctx.reply().text(String.format("The emote `%s` has been successfully renamed to `%s`", emote, newName));
         } catch (SQLException e) {
-            ctx.channel().sendMessage(e.getMessage()).queue();
+            ctx.reply().text(e.getMessage());
         }
     }
 
@@ -145,7 +147,7 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             Webhook webhook = getWebhook(ctx.channel().asTextChannel(), ctx.member().orElseThrow());
             webhook.sendMessage(emote.getImageUrl()).queue(m -> webhook.delete().queue());
         } catch (IOException e) {
-            ctx.channel().sendMessage(e.getMessage()).queue();
+            ctx.reply().text(e.getMessage());
         }
     }
 

@@ -86,7 +86,6 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
 
         Request request;
         try {
@@ -117,11 +116,10 @@ public class AoCStatsCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle(String.format("Advent of Code %d Stats", year));
         builder.setImage("attachment://" + name);
-        ctx.addInvokerFooter(builder);
 
         try (InputStream input = ImageOperations.toInputStream(image)) {
             FileUpload upload = FileUpload.fromData(input, name);
-            ctx.channel().sendFiles(upload).setEmbeds(builder.build()).queue();
+            ctx.reply().embed(builder, upload);
         } catch (IOException ex) {
             ctx.reply().errorEmbed("An error occurred while sending the image. Please try again later.");
             LOGGER.error("An error occurred while sending the AoC image.", ex);

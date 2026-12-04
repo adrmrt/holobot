@@ -63,8 +63,6 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
             .setDescription("Please check for typos and try again!")
             .addField("Tried", Formatter.asCodeBlock(query), false);
 
-        ctx.addInvokerFooterToReply(builder);
-
         ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
     }
 
@@ -94,8 +92,6 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
             builder.addField(category.getName(), Formatter.asCodeBlock(names), false);
         }
-
-        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
@@ -165,7 +161,6 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
         }
 
         builder.setColor(cmd.getEmbedColor());
-        ctx.addInvokerFooterToReply(builder);
 
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }

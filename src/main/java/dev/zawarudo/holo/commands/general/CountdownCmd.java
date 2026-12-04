@@ -245,7 +245,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             builder.addField("Date", DiscordTimestamp.LONG_DATE_TIME.getTimestamp(millis), false);
             builder.addField("Remaining Time", DiscordTimestamp.RELATIVE_TIME.getTimestamp(millis), false);
 
-            ctx.reply().embedAndDeleteInvoke(ctx, builder.build(), CREATED_COUNTDOWN_DELETE_MINUTES, TimeUnit.MINUTES);
+            ctx.reply().embedAndDeleteInvoke(builder.build(), CREATED_COUNTDOWN_DELETE_MINUTES, TimeUnit.MINUTES);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
             sendError(ctx, "Something went wrong while storing your countdown.");
@@ -269,7 +269,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             MessageEmbed embed = newEmbed("Countdown Removed")
                 .setDescription("Successfully removed your countdown.")
                 .build();
-            ctx.reply().embedAndDeleteInvoke(ctx, embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
+            ctx.reply().embedAndDeleteInvoke(embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
             sendError(ctx, "Something went wrong while working with the database.");
@@ -289,6 +289,6 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             .setDescription(content)
             .setColor(EmbedColor.ERROR.getColor())
             .build();
-        ctx.reply().embedAndDeleteInvoke(ctx, embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
+        ctx.reply().embedAndDeleteInvoke(embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
     }
 }

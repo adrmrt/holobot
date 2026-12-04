@@ -38,9 +38,7 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
         if (!ctx.hasArgs()) {
             eb.setTitle("Incorrect Usage");
             eb.setDescription("Please provide a description of your suggestion");
-            ctx.addInvokerFooter(eb);
-            ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
-            }));
+            ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
             return;
         }
 
@@ -51,9 +49,7 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
         } catch (IOException _) {
             eb.setTitle("Error");
             eb.setDescription("An error occurred while creating a GitHub ticket! Please try again later.");
-            ctx.addInvokerFooter(eb);
-            ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
-            }));
+            ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
             return;
         }
 
@@ -61,8 +57,6 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
 
         eb.setTitle("Suggestion Submitted");
         eb.setDescription("Thank you for your suggestion!");
-        ctx.addInvokerFooter(eb);
-        ctx.channel().sendMessageEmbeds(eb.build()).queue(msg -> msg.delete().queueAfter(30, TimeUnit.SECONDS, null, ignored -> {
-        }));
+        ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
     }
 }

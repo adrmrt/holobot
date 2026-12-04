@@ -103,8 +103,6 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
             .setDescription(getActionsAsString())
             .setColor(getEmbedColor());
 
-        ctx.addInvokerFooterToReply(builder);
-
         ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }
 
@@ -135,7 +133,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
 
         try {
             writeActionsToFile();
-            ctx.channel().sendMessage(String.format("Successfully created action: `%s`", name)).queue();
+            ctx.reply().text(String.format("Successfully created action: `%s`", name));
         } catch (IOException e) {
             ctx.reply().errorEmbed("Something went wrong while storing the updated actions: " + e.getMessage());
             LOGGER.error("Something went wrong while storing the new action.", e);
@@ -167,7 +165,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
 
         try {
             writeActionsToFile();
-            ctx.channel().sendMessage(String.format("Added new link to action: `%s`", name)).queue();
+            ctx.reply().text(String.format("Added new link to action: `%s`", name));
         } catch (IOException e) {
             ctx.reply().errorEmbed("Something went wrong while storing the updated actions: " + e.getMessage());
             LOGGER.error("Something went wrong while storing the action with the new url.", e);
@@ -240,6 +238,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
         if (repliedTo != null) {
             repliedTo.replyEmbeds(builder.build()).queue();
         } else {
+            // The title already names the invoker, so skip the footer ctx.reply() would add
             ctx.channel().sendMessageEmbeds(builder.build()).queue();
         }
     }

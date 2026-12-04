@@ -70,7 +70,7 @@ public class PixelateCmd implements CommandMetadata, ExecutableCommand {
             }
             BufferedImage result = pixelate(img, intensity);
             InputStream input = ImageOperations.toInputStream(result);
-            msg.replyFiles(FileUpload.fromData(input, "result.png")).queue();
+            ctx.reply().file(FileUpload.fromData(input, "result.png"));
         } catch (IOException ex) {
             ctx.reply().errorEmbed("Something went wrong while pixelating your image. Please try again later.");
             LOGGER.error("Something went wrong during the pixelation of the image: {}", url, ex);

@@ -95,14 +95,9 @@ public class MessageInvocation implements CommandContext.Invocation {
 
         if (!canDelete) return;
 
-        event.getMessage()
-            .delete()
-            .queue(
-                success -> {
-                },
-                failure -> {
-                }
-            );
+        // Ignore if the invoker already deleted the message
+        event.getMessage().delete().queue(null, _ -> {
+        });
         invokeDeleted = true;
     }
 

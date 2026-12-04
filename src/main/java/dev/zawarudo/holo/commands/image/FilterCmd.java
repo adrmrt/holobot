@@ -79,7 +79,7 @@ public class FilterCmd implements CommandMetadata, ExecutableCommand {
             : new String[0];
 
         ctx.reply().typing();
-        applyFilterAndReply(invokeMsg, ctx, imageUrl.get(), filter, filterArgs);
+        applyFilterAndReply(ctx, imageUrl.get(), filter, filterArgs);
     }
 
     private void replyWithFilterListEmbed(@NotNull CommandContext ctx) {
@@ -98,7 +98,6 @@ public class FilterCmd implements CommandMetadata, ExecutableCommand {
     }
 
     private void applyFilterAndReply(
-        @NotNull Message invokeMsg,
         @NotNull CommandContext ctx,
         @NotNull String url,
         @NotNull ImageFilter filter,
@@ -115,8 +114,7 @@ public class FilterCmd implements CommandMetadata, ExecutableCommand {
             BufferedImage result = filter.apply(img, filterArgs);
 
             try (InputStream input = ImageOperations.toInputStream(result)) {
-                invokeMsg.replyFiles(FileUpload.fromData(input, String.format("filter-%s.png", filter.name())))
-                    .queue();
+                ctx.reply().file(FileUpload.fromData(input, String.format("filter-%s.png", filter.name())));
             }
 
         } catch (IllegalArgumentException ex) {

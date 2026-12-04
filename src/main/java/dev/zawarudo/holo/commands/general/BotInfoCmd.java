@@ -48,9 +48,7 @@ public class BotInfoCmd implements CommandMetadata, ExecutableCommand {
         builder.addField("Database Size", "`" + new File(Database.getDbPath()).length() / 1024 / 1024 + "MB`", false);
         builder.addField("Source", "[GitHub](https://github.com/xHarlock/HoloBot)", false);
 
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(1, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }
 
     private static String cpuInfo() {

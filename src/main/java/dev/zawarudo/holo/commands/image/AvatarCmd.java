@@ -54,13 +54,13 @@ public class AvatarCmd implements CommandMetadata, ExecutableCommand {
         builder.setImage(userAvatar);
 
         if (serverAvatar != null && !serverAvatar.equals(userAvatar)) {
+            // Reply sends one embed, so this two-image gallery goes straight to the channel
+            ctx.addInvokerFooter(builder);
             List<MessageEmbed> embeds = multiImageEmbed(builder, userAvatar, serverAvatar);
             ctx.channel().sendMessageEmbeds(embeds).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES));
         } else {
             builder.setColor(embedColor);
-            ctx.addInvokerFooter(builder);
-            ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES, null, ignored -> {
-            }));
+            ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
         }
     }
 

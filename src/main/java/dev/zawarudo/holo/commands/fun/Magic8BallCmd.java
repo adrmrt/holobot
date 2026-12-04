@@ -57,6 +57,6 @@ public class Magic8BallCmd implements CommandMetadata, ExecutableCommand {
         builder.setImage("attachment://8ball.png");
 
         FileUpload upload = FileUpload.fromData(input, "8ball.png");
-        ctx.message().ifPresent(m -> m.replyFiles(upload).setEmbeds(builder.build()).queue());
+        ctx.reply().embed(builder, upload);
     }
 }
