@@ -7,15 +7,34 @@ Keep the constructor for per-invocation data, because `CommandContextFactory` an
 
 Send every response with `ctx.reply()`.
 It replies to the invoking message, or sends to the channel with an "Invoked by" footer once the bot has deleted that message, so an embed shows who invoked the command exactly once.
-
-Whether a command deletes the invoking message depends on how long its response lasts:
-
-- A command whose responses delete themselves calls `ctx.invocation().deleteInvokeIfPossible()` first.
-- A command that posts a lasting result, such as an image or a search result, keeps the invoking message, so the result stays attached to the question.
-- A command that acts on a message the invoker replied to deletes the invoking message, replies to that target and calls `ctx.addInvokerFooter(builder)`, unless the embed already names the invoker.
-
 Send to the channel without `ctx.reply()` only when the response must not be a reply, such as `echo`, or when `Reply` can't send it, such as several embeds in one message.
 Call `ctx.addInvokerFooter(builder)` for those embeds.
+
+### Response lifetime
+
+Give each response one of four tiers.
+The deciding question is whether repeating the command gives a new result: a stable result lasts, and a changing one cleans up so repeats don't flood the channel.
+
+| Tier            | Use for                                                                                                                      | Invoking message | Response deleted after |
+|-----------------|------------------------------------------------------------------------------------------------------------------------------|------------------|------------------------|
+| Lasting         | A result that stays the same for a while, such as `aoc` or a search, or that answers the invoker's question, such as `8ball` | Kept             | Never                  |
+| Long            | A result with a lot of information, such as `whois`, or one that changes with each invoke, such as `inspiro`                 | Deleted          | 5 min                  |
+| Status          | A short-lived state, such as `ping` or `queue`                                                                               | Deleted          | 1 min                  |
+| Acknowledgement | A confirmation of an action, such as `stop` or a `config` change                                                             | Deleted          | 30 s                   |
+
+A command that deletes the invoking message calls `ctx.invocation().deleteInvokeIfPossible()` before it responds.
+A command that acts on a message the invoker replied to deletes the invoking message, replies to that target and calls `ctx.addInvokerFooter(builder)`, unless the embed already names the invoker.
+
+### Errors
+
+Report every error with `ctx.reply().errorEmbed(message)`, so all errors look the same and clean up after 30 s.
+Treat failed I/O and an external API's error or malformed response as errors to report, and catch them where they occur.
+Write the message for the user and log the exception, so its text stays in the log.
+
+### Permissions
+
+Mark server configuration `adminOnly`, which admits server admins and the bot owner.
+Keep `ownerOnly` for commands that act on the bot itself, such as `restart` or `blacklist`.
 
 ## Tests
 
