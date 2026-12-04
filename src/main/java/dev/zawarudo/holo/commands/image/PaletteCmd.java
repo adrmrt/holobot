@@ -61,14 +61,12 @@ public class PaletteCmd implements CommandMetadata, ExecutableCommand {
             return;
         }
 
-        ctx.invocation().deleteInvokeIfPossible();
         String name = String.format(PALETTE_IMAGE_FORMAT, DateTimeUtils.getCurrentDateTimeString());
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Color Palette");
         builder.setThumbnail(url.get());
         builder.setImage("attachment://" + name);
-        ctx.addInvokerFooter(builder);
 
         ColorResult result;
         InputStream imageStream;
@@ -87,7 +85,7 @@ public class PaletteCmd implements CommandMetadata, ExecutableCommand {
         builder.setColor(result.dominantColor);
         builder.setDescription(result.formatColors());
         FileUpload upload = FileUpload.fromData(imageStream, name);
-        ctx.channel().sendFiles(upload).setEmbeds(builder.build()).queue();
+        ctx.reply().embed(builder, upload);
     }
 
     private BufferedImage readImage(String url) throws URISyntaxException, IOException {

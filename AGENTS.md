@@ -5,15 +5,43 @@
 When you add a capability to `CommandContext` that needs bot-wide config or a singleton, read it from `Bootstrap.holo` inside that method.
 Keep the constructor for per-invocation data, because `CommandContextFactory` and command tests construct `CommandContext` directly.
 
-An embed shows who invoked the command exactly once.
-For an embed sent with `ctx.reply()`, call `ctx.addInvokerFooterToReply(builder)`: the reply points to the invoking message, so the footer only appears once the bot has deleted that message.
-For an embed sent straight to the channel, call `ctx.addInvokerFooter(builder)`.
+Send every response with `ctx.reply()`.
+It replies to the invoking message, or sends to the channel with an "Invoked by" footer once the bot has deleted that message, so an embed shows who invoked the command exactly once.
+Send to the channel without `ctx.reply()` only when the response must not be a reply, such as `echo`, or when `Reply` can't send it, such as several embeds in one message.
+Call `ctx.addInvokerFooter(builder)` for those embeds.
+
+### Response lifetime
+
+Give each response one of four tiers.
+The deciding question is whether repeating the command gives a new result: a stable result lasts, and a changing one cleans up so repeats don't flood the channel.
+
+| Tier            | Use for                                                                                                                      | Invoking message | Response deleted after |
+|-----------------|------------------------------------------------------------------------------------------------------------------------------|------------------|------------------------|
+| Lasting         | A result that stays the same for a while, such as `aoc` or a search, or that answers the invoker's question, such as `8ball` | Kept             | Never                  |
+| Long            | A result with a lot of information, such as `whois`, or one that changes with each invoke, such as `inspiro`                 | Deleted          | 5 min                  |
+| Status          | A short-lived state, such as `ping` or `queue`                                                                               | Deleted          | 1 min                  |
+| Acknowledgement | A confirmation of an action, such as `stop` or a `config` change                                                             | Deleted          | 30 s                   |
+
+A command that deletes the invoking message calls `ctx.invocation().deleteInvokeIfPossible()` before it responds.
+A command that acts on a message the invoker replied to deletes the invoking message, replies to that target and calls `ctx.addInvokerFooter(builder)`, unless the embed already names the invoker.
+
+### Errors
+
+Report every error with `ctx.reply().errorEmbed(message)`, so all errors look the same and clean up after 30 s.
+Treat failed I/O and an external API's error or malformed response as errors to report, and catch them where they occur.
+Write the message for the user and log the exception, so its text stays in the log.
+
+### Permissions
+
+Mark server configuration `adminOnly`, which admits server admins and the bot owner.
+Keep `ownerOnly` for commands that act on the bot itself, such as `restart` or `blacklist`.
 
 ## Tests
 
 Unit tests (`*Test`) run offline in `mvn test`, which CI runs on every pull request.
 Tests that call an external API are integration tests (`*IT`) and run in `mvn verify`, which only the nightly workflow runs.
 An integration test that needs a token reads it from `.env` and skips through a JUnit assumption when the token is missing.
+`DiscordSmokeIT` checks command responses in live Discord and runs only on demand; `docs/smoke-test.md` covers its setup, scope and run command.
 
 ## Commits and releases
 

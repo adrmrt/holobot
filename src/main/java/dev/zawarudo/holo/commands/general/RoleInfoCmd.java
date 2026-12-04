@@ -32,6 +32,8 @@ public class RoleInfoCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
+        ctx.invocation().deleteInvokeIfPossible();
+
         if (ctx.args().isEmpty()) {
             ctx.reply().errorEmbed("You must provide a role name or id. Alternatively, you can also ping a role.");
             return;

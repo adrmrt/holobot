@@ -46,7 +46,7 @@ public final class CommandContextFactory {
         boolean isAdmin = isGuildAdmin(event.getMember());
 
         CommandContext.Invocation invocation = new MessageInvocation(event);
-        CommandContext.Reply reply = new MessageReply(event);
+        CommandContext.Reply reply = new MessageReply(invocation);
 
         return new CommandContext(
             commandName,

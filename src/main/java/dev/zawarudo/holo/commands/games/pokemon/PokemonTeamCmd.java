@@ -30,14 +30,12 @@ public class PokemonTeamCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
-
         EmbedBuilder builder = new EmbedBuilder();
 
         // Display help page
         if (!ctx.hasArgs()) {
-            ctx.channel().sendMessage("This feature is in development and thus not available yet. " +
-                "You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`").queue();
+            ctx.reply().text("This feature is in development and thus not available yet. " +
+                "You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`");
         } else if ("random".equals(ctx.args().getFirst())) {
             ctx.reply().typing();
 
@@ -55,19 +53,17 @@ public class PokemonTeamCmd implements CommandMetadata, ExecutableCommand {
             } catch (IOException | InterruptedException | ExecutionException ex) {
                 builder.setTitle("Error");
                 builder.setDescription("Something went wrong while creating a Pokémon team. Please try again in a few minutes!");
-                ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(15, TimeUnit.SECONDS, null, ignored -> {
-                }));
+                ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
                 return;
             }
 
             builder.setTitle("Random Pokémon Team");
             builder.setImage("attachment://pokemonteam.png");
-            ctx.addInvokerFooter(builder);
             FileUpload upload = FileUpload.fromData(input, "pokemonteam.png");
-            ctx.channel().sendFiles(upload).setEmbeds(builder.build()).queue();
+            ctx.reply().embed(builder, upload);
         } else {
             // Add more stuff in the future, like the ability to create a custom team for users
-            ctx.channel().sendMessage("This feature is in development and thus not available yet. You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`").queue();
+            ctx.reply().text("This feature is in development and thus not available yet. You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`");
         }
     }
 }

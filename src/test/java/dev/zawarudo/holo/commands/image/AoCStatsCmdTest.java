@@ -14,6 +14,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,6 +41,20 @@ class AoCStatsCmdTest {
 
         assertNotNull(error);
         assertTrue(error.startsWith("Please provide a year between 2015 and "));
+    }
+
+    // The chart is a lasting result that replies to the invoking message, so the command keeps it, also on an error
+    @Test
+    void keepsInvokingMessage() {
+        FakeInvocation invocation = new FakeInvocation();
+        CommandContext ctx = new CommandContext(
+            "aoc", "aoc", List.of("abc"),
+            invocation, new CapturingReply(),
+            false, false, "!", null
+        );
+        new AoCStatsCmd().execute(ctx);
+
+        assertFalse(invocation.invokeDeleted());
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Random;
+import java.util.function.Consumer;
 
 @CommandInfo(name = "uwu",
     description = "Uwuify a text of your choice. You can also reply to a message to uwuify it.",
@@ -55,28 +56,28 @@ public class UwuCmd implements CommandMetadata, ExecutableCommand {
         }
 
         final String input;
-        final Message replyTarget;
+        final Consumer<String> send;
         if (referenced != null) {
             ctx.invocation().deleteInvokeIfPossible();
             input = referenced.getContentRaw();
-            replyTarget = referenced;
+            send = chunk -> referenced.reply(chunk).queue();
         } else {
             input = String.join(" ", args);
-            replyTarget = invokingMessage;
+            send = ctx.reply()::text;
         }
 
         final String uwu = uwuify(input);
-        sendText(replyTarget, uwu);
+        sendText(send, uwu);
     }
 
-    private void sendText(Message target, String text) {
+    private void sendText(Consumer<String> send, String text) {
         int index = 0;
         while (index < text.length()) {
             String chunk = text.substring(
                 index,
                 Math.min(index + Message.MAX_CONTENT_LENGTH, text.length())
             );
-            target.reply(chunk).queue();
+            send.accept(chunk);
             index += Message.MAX_CONTENT_LENGTH;
         }
     }

@@ -91,7 +91,7 @@ public class DictionaryCmd implements CommandMetadata, ExecutableCommand {
                 .setDescription("Did you mean:\n" + suggestions)
                 .setColor(getEmbedColor())
                 .build();
-            ctx.reply().embedAndDeleteInvoke(ctx, embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
+            ctx.reply().embedAndDeleteInvoke(embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
             return;
         }
 
@@ -101,7 +101,7 @@ public class DictionaryCmd implements CommandMetadata, ExecutableCommand {
             .setDescription("No results found for **" + term + "**.")
             .setColor(getEmbedColor())
             .build();
-        ctx.reply().embedAndDeleteInvoke(ctx, embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
+        ctx.reply().embedAndDeleteInvoke(embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
     }
 
     private MessageEmbed createEmbed(MerriamWebsterClient.Entry entry, int index, int total) {

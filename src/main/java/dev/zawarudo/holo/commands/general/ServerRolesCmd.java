@@ -24,14 +24,12 @@ public class ServerRolesCmd implements CommandMetadata, ExecutableCommand {
 
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Roles of " + ctx.guild().orElseThrow().getName());
-        ctx.addInvokerFooter(builder);
 
         List<Role> roles = ctx.guild().orElseThrow().getRoles();
 
         if (roles.isEmpty()) {
             builder.setDescription("This server doesn't have any roles");
-            ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(1, TimeUnit.MINUTES, null, ignored -> {
-            }));
+            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
             return;
         }
 
@@ -54,7 +52,6 @@ public class ServerRolesCmd implements CommandMetadata, ExecutableCommand {
             builder.addField(Integer.toString(counter), fieldContent.toString(), true);
         }
 
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(2, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
     }
 }

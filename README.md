@@ -91,7 +91,7 @@ Support and contributions are always welcome. Pull requests are the best way to 
 
 1. Fork the repository and create your branch from `main`.
 2. Add code or changes.
-3. Ensure the test suite passes.
+3. Ensure the test suite passes, and run the [Discord smoke test](docs/smoke-test.md) if you change how commands respond.
 4. Make sure the code is clean and functional.
 5. Open a PR in this repository with your branch.
 

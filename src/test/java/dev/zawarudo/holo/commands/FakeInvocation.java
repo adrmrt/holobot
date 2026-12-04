@@ -13,10 +13,14 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * No-op Invocation for use in command unit tests. Returns null for all JDA objects.
+ * Invocation for use in command unit tests. Returns null for all JDA objects.
+ * {@link #deleteInvokeIfPossible()} marks the invoke deleted, as if the bot had Manage Messages,
+ * so tests can check whether a command deletes the invoking message.
  * Override individual methods when a test needs specific behaviour.
  */
 public class FakeInvocation implements CommandContext.Invocation {
+
+    private boolean invokeDeleted;
 
     @Override
     public CommandContext.CommandSource source() {
@@ -65,10 +69,11 @@ public class FakeInvocation implements CommandContext.Invocation {
 
     @Override
     public void deleteInvokeIfPossible() {
+        invokeDeleted = true;
     }
 
     @Override
     public boolean invokeDeleted() {
-        return false;
+        return invokeDeleted;
     }
 }

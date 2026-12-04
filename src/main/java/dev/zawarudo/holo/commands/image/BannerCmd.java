@@ -23,20 +23,17 @@ public class BannerCmd implements CommandMetadata, ExecutableCommand {
 
         Guild guild = ctx.guild().orElseThrow();
         EmbedBuilder builder = new EmbedBuilder();
-        ctx.addInvokerFooter(builder);
 
         String bannerUrl = guild.getBannerUrl();
 
         if (bannerUrl == null) {
             builder.setTitle("No Banner Found!");
             builder.setDescription("This guild doesn't seem to have a banner.");
-            ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(15, TimeUnit.SECONDS, null, ignored -> {
-            }));
+            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
         } else {
             builder.setTitle("Banner of " + guild.getName(), bannerUrl + "?size=4096");
             builder.setImage(bannerUrl + "?size=4096");
-            ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(1, TimeUnit.MINUTES, null, ignored -> {
-            }));
+            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
         }
     }
 }

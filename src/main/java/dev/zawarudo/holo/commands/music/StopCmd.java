@@ -33,7 +33,6 @@ public class StopCmd extends AbstractMusicCommand implements ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Success");
         builder.setDescription("Stopped current track and cleared queue!");
-        ctx.addInvokerFooterToReply(builder);
         ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
     }
 }

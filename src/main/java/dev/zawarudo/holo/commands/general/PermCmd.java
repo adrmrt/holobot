@@ -33,8 +33,6 @@ public class PermCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("My Permissions");
         builder.setDescription(Formatter.asCodeBlock(permissionString));
-        ctx.addInvokerFooter(builder);
-        ctx.channel().sendMessageEmbeds(builder.build()).queue(msg -> msg.delete().queueAfter(1, TimeUnit.MINUTES, null, ignored -> {
-        }));
+        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
     }
 }
