@@ -6,28 +6,32 @@ When you add a capability to `CommandContext` that needs bot-wide config or a si
 Keep the constructor for per-invocation data, because `CommandContextFactory` and command tests construct `CommandContext` directly.
 
 Send every response with `ctx.reply()`.
-It replies to the invoking message, or sends to the channel with an "Invoked by" footer once the bot has deleted that message, so an embed shows who invoked the command exactly once.
-Send to the channel without `ctx.reply()` only when the response must not be a reply, such as `echo`, or when `Reply` can't send it, such as several embeds in one message.
-Call `ctx.addInvokerFooter(builder)` for those embeds.
+It replies to the invoking message while that message exists.
+Once the bot has deleted it, `ctx.reply()` sends to the channel and names the invoker: an embed in an "Invoked by" footer, text in a last line.
+So a response shows who invoked the command exactly once.
+Send without `ctx.reply()` only when the response must not be a reply, such as `echo`, or when it already names the invoker, such as an `action` title.
 
 ### Response lifetime
 
 Give each response one of four tiers.
 The deciding question is whether repeating the command gives a new result: a stable result lasts, and a changing one cleans up so repeats don't flood the channel.
 
-| Tier            | Use for                                                                                                                      | Invoking message | Response deleted after |
-|-----------------|------------------------------------------------------------------------------------------------------------------------------|------------------|------------------------|
-| Lasting         | A result that stays the same for a while, such as `aoc` or a search, or that answers the invoker's question, such as `8ball` | Kept             | Never                  |
-| Long            | A result with a lot of information, such as `whois`, or one that changes with each invoke, such as `inspiro`                 | Deleted          | 5 min                  |
-| Status          | A short-lived state, such as `ping` or `queue`                                                                               | Deleted          | 1 min                  |
-| Acknowledgement | A confirmation of an action, such as `stop` or a `config` change                                                             | Deleted          | 30 s                   |
+| Tier            | Use for                                                                                                                      | Invoking message | Send with                                 |
+|-----------------|------------------------------------------------------------------------------------------------------------------------------|------------------|-------------------------------------------|
+| Lasting         | A result that stays the same for a while, such as `aoc` or a search, or that answers the invoker's question, such as `8ball` | Kept             | `ctx.reply().embed(builder)`              |
+| Long            | A result with a lot of information, such as `whois`, or one that changes with each invoke, such as `inspiro`                 | Deleted          | `ResponseLifetime.LONG`                   |
+| Status          | A short-lived state, such as `ping` or `queue`                                                                               | Deleted          | `ResponseLifetime.STATUS`                 |
+| Acknowledgement | A confirmation of an action, such as `stop` or a `config` change                                                             | Deleted          | `ResponseLifetime.ACKNOWLEDGEMENT`        |
+
+Pass the `ResponseLifetime` to `ctx.reply().embed(embed, lifetime)`; the enum holds each tier's duration.
 
 A command that deletes the invoking message calls `ctx.invocation().deleteInvokeIfPossible()` before it responds.
-A command that acts on a message the invoker replied to deletes the invoking message, replies to that target and calls `ctx.addInvokerFooter(builder)`, unless the embed already names the invoker.
+A command that acts on a message the invoker replied to deletes the invoking message and responds with `ctx.reply().to(target)`, which replies to the target and names the invoker.
 
 ### Errors
 
-Report every error with `ctx.reply().errorEmbed(message)`, so all errors look the same and clean up after 30 s.
+Report every error with `ctx.reply().errorEmbed(message)`, so all errors look the same.
+In a server, an error removes itself and the invoking message after `ResponseLifetime.ACKNOWLEDGEMENT`; in a DM it stays, because the bot can't delete the invoking message there.
 Treat failed I/O and an external API's error or malformed response as errors to report, and catch them where they occur.
 Write the message for the user and log the exception, so its text stays in the log.
 

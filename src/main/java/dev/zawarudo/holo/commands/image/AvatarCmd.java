@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.image;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.UserResolver;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
@@ -16,7 +17,6 @@ import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "avatar",
     description = "Retrieves the avatar of a specified user. Tip: Use the id of the user if you don't want to ping them.",
@@ -54,13 +54,10 @@ public class AvatarCmd implements CommandMetadata, ExecutableCommand {
         builder.setImage(userAvatar);
 
         if (serverAvatar != null && !serverAvatar.equals(userAvatar)) {
-            // Reply sends one embed, so this two-image gallery goes straight to the channel
-            ctx.addInvokerFooter(builder);
-            List<MessageEmbed> embeds = multiImageEmbed(builder, userAvatar, serverAvatar);
-            ctx.channel().sendMessageEmbeds(embeds).queue(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES));
+            ctx.reply().embeds(multiImageEmbed(builder, userAvatar, serverAvatar), ResponseLifetime.LONG);
         } else {
             builder.setColor(embedColor);
-            ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+            ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
         }
     }
 

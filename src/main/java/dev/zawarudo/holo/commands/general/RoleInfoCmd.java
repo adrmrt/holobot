@@ -1,6 +1,7 @@
 package dev.zawarudo.holo.commands.general;
 
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.Formatter;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
@@ -20,7 +21,6 @@ import java.time.format.FormatStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @CommandInfo(name = "roleinfo",
@@ -52,7 +52,7 @@ public class RoleInfoCmd implements CommandMetadata, ExecutableCommand {
 
         b.setColor(roleColor);
 
-        ctx.reply().embed(b.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(b.build(), ResponseLifetime.LONG);
     }
 
     private Optional<Role> resolveRole(@NotNull CommandContext ctx) {

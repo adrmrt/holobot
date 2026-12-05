@@ -81,19 +81,18 @@ public class MessageInvocation implements CommandContext.Invocation {
     }
 
     @Override
-    public void deleteInvokeIfPossible() {
-        // DMs cannot delete messages
-        if (!inGuild()) {
-            return;
-        }
-
-        boolean canDelete = PermissionUtil.checkPermission(
+    public boolean canDeleteInvoke() {
+        // Nobody can delete another user's message in a DM
+        return inGuild() && PermissionUtil.checkPermission(
             event.getGuildChannel().getPermissionContainer(),
             event.getGuild().getSelfMember(),
             Permission.MESSAGE_MANAGE
         );
+    }
 
-        if (!canDelete) return;
+    @Override
+    public void deleteInvokeIfPossible() {
+        if (!canDeleteInvoke()) return;
 
         // Ignore if the invoker already deleted the message
         event.getMessage().delete().queue(null, _ -> {

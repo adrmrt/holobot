@@ -92,7 +92,6 @@ public class PermissionManager {
             return; // silent denies (blacklist/admin/owner)
         }
 
-        ctx.invocation().deleteInvokeIfPossible();
         ctx.reply().errorEmbed(decision.message());
     }
 

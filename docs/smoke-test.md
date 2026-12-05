@@ -23,8 +23,9 @@ CI and the nightly workflow skip it, because they don't have its keys.
 | An error embed gets the footer and deletes itself after 30 seconds                                              | `stop` while idle            |
 | The ping edit fills in the numbers and keeps the footer                                                         | `ping`                       |
 | A lasting result replies with its image and keeps the invoking message                                          | `8ball`                      |
-| A command used as a reply answers the replied-to message                                                        | `uwu`                        |
-| The response and the invoking message are both deleted after 1 minute                                           | `countdown remove`           |
+| A command used as a reply answers the replied-to message and names the invoker in a last line                   | `uwu`                        |
+| An error replies to the invoking message and deletes itself and that message after 30 seconds                   | `countdown remove`           |
+| Without Manage Messages, an error replies and leaves the invoking message alone                                 | `countdown remove` in `smoke-unmanaged` |
 
 Every command in the test works without third-party APIs, so a run doesn't depend on them.
 

@@ -58,9 +58,13 @@ public class UwuCmd implements CommandMetadata, ExecutableCommand {
         final String input;
         final Consumer<String> send;
         if (referenced != null) {
+            if (referenced.getContentRaw().isBlank()) {
+                ctx.reply().errorEmbed("That message has no text to uwuify!");
+                return;
+            }
             ctx.invocation().deleteInvokeIfPossible();
             input = referenced.getContentRaw();
-            send = chunk -> referenced.reply(chunk).queue();
+            send = ctx.reply().to(referenced)::text;
         } else {
             input = String.join(" ", args);
             send = ctx.reply()::text;

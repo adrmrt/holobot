@@ -6,6 +6,7 @@ import com.sedmelluq.discord.lavaplayer.track.AudioPlaylist;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -21,7 +22,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "play",
     description = "Play a track or playlist from YouTube, SoundCloud, Bandcamp, Vimeo, Twitch, or a direct HTTP URL. Adds to the queue if something is already playing.",
@@ -43,32 +43,24 @@ public class PlayCmd extends AbstractMusicCommand implements ExecutableCommand {
         builder.setColor(getEmbedColor());
 
         if (!isUserInAudioChannel(member)) {
-            builder.setTitle("Not in a voice channel!");
-            builder.setDescription("You need to be in a voice channel to use this command!");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("You need to be in a voice channel to use this command!");
             return;
         }
 
         if (isBotInAudioChannel(guild) && !isUserInSameAudioChannel(member, guild)) {
-            builder.setTitle("Already playing elsewhere!");
-            builder.setDescription("I'm already in " + Objects.requireNonNull(getConnectedChannel(guild)).getAsMention() + "!");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("I'm already playing in " + Objects.requireNonNull(getConnectedChannel(guild)).getAsMention() + "!");
             return;
         }
 
         if (!ctx.hasArgs()) {
-            builder.setTitle("Incorrect Usage");
-            builder.setDescription("Please provide a link!");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Please provide a link!");
             return;
         }
 
         String link = ctx.args().getFirst().replace("<", "").replace(">", "");
 
         if (!ParsingUtils.isValidUrl(link)) {
-            builder.setTitle("Invalid Link");
-            builder.setDescription("Please provide a valid link!");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Please provide a valid link!");
             return;
         }
 
@@ -98,7 +90,7 @@ public class PlayCmd extends AbstractMusicCommand implements ExecutableCommand {
                 builder.addField("Title", track.getInfo().title, false);
                 builder.addField("Uploader", track.getInfo().author, false);
                 builder.addField("Link", "[Open](" + link + ")", false);
-                reply.embed(builder.build(), 1, TimeUnit.MINUTES);
+                reply.embed(builder.build(), ResponseLifetime.STATUS);
             }
 
             @Override
@@ -109,21 +101,17 @@ public class PlayCmd extends AbstractMusicCommand implements ExecutableCommand {
                 builder.setTitle("Added to the queue");
                 builder.setDescription("`" + tracks.size() + "` tracks from playlist `" + playlist.getName() + "`");
                 builder.addField("Link", "[Open](" + link + ")", false);
-                reply.embed(builder.build(), 1, TimeUnit.MINUTES);
+                reply.embed(builder.build(), ResponseLifetime.STATUS);
             }
 
             @Override
             public void noMatches() {
-                builder.setTitle("No matches!");
-                builder.setDescription("I couldn't find any matches for the given link! Please make sure it's a valid link and try again.");
-                reply.embed(builder.build(), 1, TimeUnit.MINUTES);
+                reply.errorEmbed("I couldn't find any matches for the given link! Please make sure it's a valid link and try again.");
             }
 
             @Override
             public void loadFailed(FriendlyException exception) {
-                builder.setTitle("Load failed!");
-                builder.setDescription("Something went wrong while loading the track! My owner has already been notified. Please try again later.");
-                reply.embed(builder.build(), 1, TimeUnit.MINUTES);
+                reply.errorEmbed("Something went wrong while loading the track! Please try again later.");
 
                 if (LOGGER.isErrorEnabled()) {
                     LOGGER.error("Load failed for track: {}", link, exception);

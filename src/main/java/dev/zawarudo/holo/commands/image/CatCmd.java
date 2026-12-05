@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.image;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.TheCatApiClient;
 import dev.zawarudo.holo.utils.Formatter;
@@ -15,7 +16,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 // TODO: The Cat API's breed_ids filter intermittently returns empty results for
 //  authenticated requests on low-image breeds (e.g. Thai, Elf Cat).
@@ -76,7 +76,7 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your cat!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void sendBreedListEmbed(CommandContext ctx) {
@@ -93,7 +93,7 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Available cat breeds");
         builder.setDescription(list);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void sendBreedCatEmbed(CommandContext ctx, TheCatApiClient.CatBreed breed) {
@@ -110,6 +110,6 @@ public class CatCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your " + breed.name() + "!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 }

@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.general;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.core.misc.EmbedColor;
 import dev.zawarudo.holo.modules.countdown.Countdown;
@@ -21,7 +22,6 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "countdown",
     description = "Create, view and remove countdowns.",
@@ -36,8 +36,6 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CountdownCmd.class);
 
-    private static final int EPHEMERAL_REPLY_DELETE_MINUTES = 1;
-    private static final int CREATED_COUNTDOWN_DELETE_MINUTES = 5;
 
     private final CountdownManager countdownManager;
 
@@ -47,12 +45,12 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        if (!ctx.hasArgs() || "list".equals(ctx.args().getFirst())) {
+        String sub = ctx.hasArgs() ? ctx.args().getFirst().toLowerCase(Locale.ROOT) : "list";
+
+        if ("list".equals(sub)) {
             showList(ctx);
             return;
         }
-
-        String sub = ctx.args().getFirst().toLowerCase(Locale.ROOT);
 
         if ("add".equals(sub)) {
             handleAdd(ctx);
@@ -66,7 +64,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
 
         if ("remove".equals(sub) || "r".equals(sub)) {
             if (ctx.argCount() < 2) {
-                sendError(ctx, String.format("Usage: `%scountdown remove <id>`", ctx.prefix().orElse("")));
+                ctx.reply().errorEmbed(String.format("Usage: `%scountdown remove <id>`", ctx.prefix().orElse("")));
                 return;
             }
             removeCountdown(ctx, ctx.args().get(1));
@@ -79,23 +77,23 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
     private void handleAdd(CommandContext ctx) {
         List<String> args = ctx.args();
         if (args.size() < 3) {
-            sendError(ctx, addUsage(ctx));
+            ctx.reply().errorEmbed(addUsage(ctx));
             return;
         }
 
         Optional<AddArgs> parsedArgs = parseAddArgs(args);
         if (parsedArgs.isEmpty()) {
-            sendError(ctx, addUsage(ctx));
+            ctx.reply().errorEmbed(addUsage(ctx));
             return;
         }
         AddArgs addArgs = parsedArgs.get();
 
         if (addArgs.visibility() == Countdown.Visibility.GLOBAL && !ctx.isGuildAdmin() && !ctx.isBotOwner()) {
-            sendError(ctx, "Only server admins can create global countdowns!");
+            ctx.reply().errorEmbed("Only server admins can create global countdowns!");
             return;
         }
         if (addArgs.visibility() != Countdown.Visibility.PRIVATE && ctx.guild().isEmpty()) {
-            sendError(ctx, "Public and global countdowns can only be created in a server!");
+            ctx.reply().errorEmbed("Public and global countdowns can only be created in a server!");
             return;
         }
 
@@ -157,7 +155,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
 
             Optional<Countdown> selectedCountdown = countdownManager.findById(selectedId);
             if (selectedCountdown.isEmpty() || !selectedCountdown.get().isVisibleTo(ctx.user().getIdLong(), ctx.guildIdOrZero())) {
-                sendError(ctx, "You don't have a countdown with the given ID! Please check your list and try again.");
+                ctx.reply().errorEmbed("You don't have a countdown with the given ID! Please check your list and try again.");
                 return;
             }
             Countdown cd = selectedCountdown.get();
@@ -173,9 +171,9 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             ctx.reply().embed(builder);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
-            sendError(ctx, "Something went wrong while working with the database.");
+            ctx.reply().errorEmbed("Something went wrong while working with the database.");
         } catch (NumberFormatException _) {
-            sendError(ctx, "Please enter a valid countdown ID!");
+            ctx.reply().errorEmbed("Please enter a valid countdown ID!");
         }
     }
 
@@ -196,13 +194,13 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             ctx.reply().embed(builder);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
-            sendError(ctx, "Something went wrong while fetching your countdowns.");
+            ctx.reply().errorEmbed("Something went wrong while fetching your countdowns.");
         }
     }
 
     private void showGlobalList(CommandContext ctx) {
         if (ctx.guild().isEmpty()) {
-            sendError(ctx, "Global countdowns can only be viewed in a server!");
+            ctx.reply().errorEmbed("Global countdowns can only be viewed in a server!");
             return;
         }
 
@@ -222,7 +220,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             ctx.reply().embed(builder);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
-            sendError(ctx, "Something went wrong while fetching the server's countdowns.");
+            ctx.reply().errorEmbed("Something went wrong while fetching the server's countdowns.");
         }
     }
 
@@ -245,12 +243,13 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             builder.addField("Date", DiscordTimestamp.LONG_DATE_TIME.getTimestamp(millis), false);
             builder.addField("Remaining Time", DiscordTimestamp.RELATIVE_TIME.getTimestamp(millis), false);
 
-            ctx.reply().embedAndDeleteInvoke(builder.build(), CREATED_COUNTDOWN_DELETE_MINUTES, TimeUnit.MINUTES);
+            ctx.invocation().deleteInvokeIfPossible();
+            ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
-            sendError(ctx, "Something went wrong while storing your countdown.");
+            ctx.reply().errorEmbed("Something went wrong while storing your countdown.");
         } catch (IllegalArgumentException _) {
-            sendError(ctx, Formatter.dateParseErrorHint(ctx.prefix().orElse("")));
+            ctx.reply().errorEmbed(Formatter.dateParseErrorHint(ctx.prefix().orElse("")));
         }
     }
 
@@ -260,7 +259,7 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
 
             Optional<Countdown> selectedCountdown = countdownManager.findById(selectedId);
             if (selectedCountdown.isEmpty() || selectedCountdown.get().userId() != ctx.user().getIdLong()) {
-                sendError(ctx, "You don't have a countdown with the given ID! Please check your list and try again.");
+                ctx.reply().errorEmbed("You don't have a countdown with the given ID! Please check your list and try again.");
                 return;
             }
 
@@ -269,26 +268,14 @@ public class CountdownCmd implements CommandMetadata, ExecutableCommand {
             MessageEmbed embed = newEmbed("Countdown Removed")
                 .setDescription("Successfully removed your countdown.")
                 .build();
-            ctx.reply().embedAndDeleteInvoke(embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
+            ctx.invocation().deleteInvokeIfPossible();
+            ctx.reply().embed(embed, ResponseLifetime.ACKNOWLEDGEMENT);
         } catch (SQLException e) {
             LOGGER.error("Something went wrong", e);
-            sendError(ctx, "Something went wrong while working with the database.");
+            ctx.reply().errorEmbed("Something went wrong while working with the database.");
         } catch (NumberFormatException _) {
-            sendError(ctx, "Please enter a valid countdown ID!");
+            ctx.reply().errorEmbed("Please enter a valid countdown ID!");
         }
     }
 
-    /**
-     * Sends a pre-styled error embed and deletes both it and the invoking message after
-     * {@link #EPHEMERAL_REPLY_DELETE_MINUTES} minute(s), to avoid cluttering the channel with
-     * transient usage/validation errors.
-     */
-    private void sendError(CommandContext ctx, String content) {
-        MessageEmbed embed = new EmbedBuilder()
-            .setTitle("Error")
-            .setDescription(content)
-            .setColor(EmbedColor.ERROR.getColor())
-            .build();
-        ctx.reply().embedAndDeleteInvoke(embed, EPHEMERAL_REPLY_DELETE_MINUTES, TimeUnit.MINUTES);
-    }
 }

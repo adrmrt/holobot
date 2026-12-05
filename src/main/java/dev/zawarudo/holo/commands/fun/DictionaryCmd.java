@@ -85,23 +85,11 @@ public class DictionaryCmd implements CommandMetadata, ExecutableCommand {
                 .map(s -> "* " + s)
                 .collect(Collectors.joining("\n"));
 
-            MessageEmbed embed = new EmbedBuilder()
-                .setThumbnail(getThumbnail())
-                .setTitle("Not found")
-                .setDescription("Did you mean:\n" + suggestions)
-                .setColor(getEmbedColor())
-                .build();
-            ctx.reply().embedAndDeleteInvoke(embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
+            ctx.reply().errorEmbed("I couldn't find **" + term + "**. Did you mean:\n" + suggestions);
             return;
         }
 
-        MessageEmbed embed = new EmbedBuilder()
-            .setThumbnail(getThumbnail())
-            .setTitle("Not found")
-            .setDescription("No results found for **" + term + "**.")
-            .setColor(getEmbedColor())
-            .build();
-        ctx.reply().embedAndDeleteInvoke(embed, DELETE_AFTER_MINUTES, TimeUnit.MINUTES);
+        ctx.reply().errorEmbed("No results found for **" + term + "**.");
     }
 
     private MessageEmbed createEmbed(MerriamWebsterClient.Entry entry, int index, int total) {

@@ -4,6 +4,7 @@ import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -15,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "queue",
     description = "Shows the current queue. You can also use `history` as an additional argument to view the last 10 tracks that was played.",
@@ -47,7 +47,7 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
 
         if (queue.isEmpty()) {
             builder.setDescription("My queue is empty!");
-            ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
             return;
         }
 
@@ -76,7 +76,7 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
         builder.setDescription(sb.toString());
         builder.addField("Total Duration", Formatter.formatTrackTime(duration), false);
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
     }
 
     /**
@@ -91,7 +91,7 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
 
         if (history == null || history.isEmpty()) {
             builder.setDescription("I didn't play any tracks recently!");
-            ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
             return;
         }
 
@@ -107,6 +107,6 @@ public class QueueCmd extends AbstractMusicCommand implements ExecutableCommand 
         }
 
         builder.setDescription(sb.toString());
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
     }
 }

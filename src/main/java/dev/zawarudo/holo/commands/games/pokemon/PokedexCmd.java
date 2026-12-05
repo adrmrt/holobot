@@ -16,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @CommandInfo(name = "pokedex",
@@ -34,9 +33,7 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = new EmbedBuilder();
 
         if (!ctx.hasArgs()) {
-            builder.setTitle("Incorrect Usage");
-            builder.setDescription("Please provide a name or a Pokédex id!");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Please provide a name or a Pokédex id!");
             return;
         }
 
@@ -48,14 +45,10 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
             species = PokeApiClient.getPokemonSpecies(search);
             pokemon = species.getPokemon();
         } catch (APIException ex) {
-            builder.setTitle("Error");
-            builder.setDescription("Something went wrong. Please try again in a few minutes!");
-            ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Something went wrong. Please try again in a few minutes!");
             return;
         } catch (NotFoundException ex) {
-            builder.setTitle("Error");
-            builder.setDescription("Pokémon not found. Please check for typos or that you used the right Pokédex id!");
-            ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Pokémon not found. Please check for typos or that you used the right Pokédex id!");
             return;
         }
 
@@ -76,9 +69,7 @@ public class PokedexCmd implements CommandMetadata, ExecutableCommand {
         try {
             evolutionChain = species.getEvolutionChainString().equals(name) ? null : species.getEvolutionChainString().replace(name, "*" + name + "*");
         } catch (APIException e) {
-            builder.setTitle("Error");
-            builder.setDescription("Something went wrong. Please try again in a few minutes!");
-            ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Something went wrong. Please try again in a few minutes!");
             return;
         }
 

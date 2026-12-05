@@ -7,10 +7,12 @@ import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.ImageOperations;
 import dev.zawarudo.holo.utils.ImageResolver;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
+import dev.zawarudo.holo.utils.annotations.Deactivated;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.utils.FileUpload;
@@ -25,9 +27,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+@Deactivated
 @CommandInfo(name = "check",
     description = "Checks an image for NSFW elements and returns the likelihood of " +
         "such elements being present. The image can be provided as a URL or as " +
@@ -122,12 +124,7 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
                 }
 
                 InputStream input = ImageOperations.toInputStream(img);
-                if (reply != null) {
-                    ctx.addInvokerFooter(builder);
-                    reply.replyFiles(FileUpload.fromData(input, "check.png")).setEmbeds(builder.build()).queue();
-                } else {
-                    ctx.reply().embed(builder, FileUpload.fromData(input, "check.png"));
-                }
+                (reply != null ? ctx.reply().to(reply) : ctx.reply()).embed(builder, FileUpload.fromData(input, "check.png"));
                 input.close();
             } catch (IOException _) {
                 ctx.reply().errorEmbed("Something went wrong while processing and evaluating your image. Please try again in a few minutes!");
@@ -144,10 +141,9 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
             builder.setDescription("Your image is `" + scoreString + "` likely to contain NSFW elements");
 
             if (reply != null) {
-                ctx.addInvokerFooter(builder);
-                reply.replyEmbeds(builder.build()).queue();
+                ctx.reply().to(reply).embed(builder);
             } else {
-                ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+                ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
             }
         }
     }
@@ -173,6 +169,14 @@ public class CheckNSFWCmd implements CommandMetadata, ExecutableCommand {
         String token = Bootstrap.holo.getConfig().getDeepAIKey();
         Process pr = Runtime.getRuntime().exec("curl -F image=" + imageUrl + " -H api-key:" + token + " " + API_URL);
         String result = new BufferedReader(new InputStreamReader(pr.getInputStream())).lines().collect(Collectors.joining("\n"));
-        return JsonParser.parseString(result).getAsJsonObject();
+
+        // DeepAI answers errors and outages with a body that has no score
+        try {
+            JsonObject obj = JsonParser.parseString(result).getAsJsonObject();
+            obj.getAsJsonObject("output").get("nsfw_score").getAsDouble();
+            return obj;
+        } catch (RuntimeException e) {
+            throw new IOException("Unexpected response from DeepAI: " + result, e);
+        }
     }
 }

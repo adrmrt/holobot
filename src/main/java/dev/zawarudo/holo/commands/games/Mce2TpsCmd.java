@@ -33,7 +33,7 @@ public class Mce2TpsCmd implements CommandMetadata, ExecutableCommand {
 
         String password = Bootstrap.holo.getConfig().getMce2RconPassword();
         if (password.isBlank()) {
-            ctx.reply().errorEmbed("RCON is not configured for the MC Eternal 2 server.", false);
+            ctx.reply().errorEmbed("RCON is not configured for the MC Eternal 2 server.");
             return;
         }
         int port = Bootstrap.holo.getConfig().getMce2RconPort();
@@ -42,7 +42,7 @@ public class Mce2TpsCmd implements CommandMetadata, ExecutableCommand {
         try {
             response = rconClient.sendCommand(HOST, port, password, "spark tps");
         } catch (IOException | IllegalArgumentException ex) {
-            ctx.reply().errorEmbed("Could not reach the MC Eternal 2 server's RCON. It may be offline.", false);
+            ctx.reply().errorEmbed("Could not reach the MC Eternal 2 server's RCON. It may be offline.");
             if (LOGGER.isWarnEnabled()) {
                 LOGGER.warn("Failed to run 'spark tps' over RCON.", ex);
             }
@@ -50,7 +50,7 @@ public class Mce2TpsCmd implements CommandMetadata, ExecutableCommand {
         }
 
         if (response.isBlank()) {
-            ctx.reply().errorEmbed("spark did not return any data. Is it installed on the server?", false);
+            ctx.reply().errorEmbed("spark did not return any data. Is it installed on the server?");
             return;
         }
 

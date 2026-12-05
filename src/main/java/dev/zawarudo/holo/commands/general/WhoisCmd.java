@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.general;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.UserResolver;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
@@ -21,7 +22,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "whois",
     description = "Returns information about a user or bot.",
@@ -58,14 +58,14 @@ public class WhoisCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder builder = setEmbedWithUserDetails(user, memberOptional.isPresent());
 
         if (memberOptional.isEmpty()) {
-            ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+            ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
             return;
         }
 
         Member member = memberOptional.get();
         setEmbedWithMemberDetails(builder, member);
         builder.setColor(member.getColors().getPrimary());
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private EmbedBuilder setEmbedWithUserDetails(User user, boolean hasMember) {

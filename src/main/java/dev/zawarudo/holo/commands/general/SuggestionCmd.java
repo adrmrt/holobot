@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.general;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.core.misc.Submission;
 import dev.zawarudo.holo.modules.GitHubClient;
@@ -13,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "suggestion",
     description = "Use this command if you want to suggest a feature. Suggestions are always appreciated.",
@@ -36,9 +36,7 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
         EmbedBuilder eb = new EmbedBuilder();
 
         if (!ctx.hasArgs()) {
-            eb.setTitle("Incorrect Usage");
-            eb.setDescription("Please provide a description of your suggestion");
-            ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("Please provide a description of your suggestion");
             return;
         }
 
@@ -47,9 +45,7 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
             Submission submission = new Submission("Suggestion", ctx, String.join(" ", ctx.args()));
             url = githubClient.createIssue(submission);
         } catch (IOException _) {
-            eb.setTitle("Error");
-            eb.setDescription("An error occurred while creating a GitHub ticket! Please try again later.");
-            ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
+            ctx.reply().errorEmbed("An error occurred while creating a GitHub ticket! Please try again later.");
             return;
         }
 
@@ -57,6 +53,6 @@ public class SuggestionCmd implements CommandMetadata, ExecutableCommand {
 
         eb.setTitle("Suggestion Submitted");
         eb.setDescription("Thank you for your suggestion!");
-        ctx.reply().embed(eb.build(), 30, TimeUnit.SECONDS);
+        ctx.reply().embed(eb.build(), ResponseLifetime.ACKNOWLEDGEMENT);
     }
 }

@@ -8,6 +8,7 @@ import com.google.gson.annotations.SerializedName;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.core.misc.EmbedColor;
 import dev.zawarudo.holo.utils.Formatter;
@@ -29,7 +30,6 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 /**
@@ -103,7 +103,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
             .setDescription(getActionsAsString())
             .setColor(getEmbedColor());
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
     }
 
     private void createNewAction(CommandContext ctx, List<String> restArgs) {
@@ -135,7 +135,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
             writeActionsToFile();
             ctx.reply().text(String.format("Successfully created action: `%s`", name));
         } catch (IOException e) {
-            ctx.reply().errorEmbed("Something went wrong while storing the updated actions: " + e.getMessage());
+            ctx.reply().errorEmbed("Something went wrong while storing the updated actions. Please try again later.");
             LOGGER.error("Something went wrong while storing the new action.", e);
         }
     }
@@ -167,7 +167,7 @@ public class ActionCmd implements CommandMetadata, ExecutableCommand {
             writeActionsToFile();
             ctx.reply().text(String.format("Added new link to action: `%s`", name));
         } catch (IOException e) {
-            ctx.reply().errorEmbed("Something went wrong while storing the updated actions: " + e.getMessage());
+            ctx.reply().errorEmbed("Something went wrong while storing the updated actions. Please try again later.");
             LOGGER.error("Something went wrong while storing the action with the new url.", e);
         }
     }

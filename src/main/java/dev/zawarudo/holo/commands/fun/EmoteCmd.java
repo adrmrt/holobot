@@ -5,6 +5,7 @@ import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.command.CommandContext;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.modules.emotes.EmoteManager;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.entities.Icon;
@@ -14,6 +15,8 @@ import net.dv8tion.jda.api.entities.Webhook;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.emoji.CustomEmoji;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -22,7 +25,6 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @CommandInfo(name = "emote",
@@ -31,6 +33,8 @@ import java.util.stream.Collectors;
     example = "kekw",
     category = CommandCategory.IMAGE)
 public class EmoteCmd implements CommandMetadata, ExecutableCommand {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(EmoteCmd.class);
 
     private final EmoteManager emoteManager;
 
@@ -58,19 +62,14 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             Optional<CustomEmoji> emojiOptional = emoteManager.getEmoteByName(emoteName);
 
             if (emojiOptional.isEmpty()) {
-                ctx.reply().text(String.format("Emote not found: %s", emoteName));
+                ctx.reply().errorEmbed(String.format("I couldn't find an emote called `%s`.", emoteName));
                 return;
             }
 
-            ctx.invocation().deleteInvokeIfPossible();
-            try {
-                Webhook webhook = getWebhook(ctx.channel() instanceof TextChannel tc ? tc : null, ctx.member().orElseThrow());
-                webhook.sendMessage(emojiOptional.get().getImageUrl()).queue(m -> webhook.delete().queue());
-            } catch (IOException e) {
-                ctx.reply().text(e.getMessage());
-            }
+            sendEmoteMessage(ctx, emojiOptional.get());
         } catch (SQLException e) {
-            ctx.reply().text(e.getMessage());
+            LOGGER.error("Could not look up the emote {}.", emoteName, e);
+            ctx.reply().errorEmbed("Something went wrong while looking up this emote. Please try again later.");
         }
     }
 
@@ -83,7 +82,7 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             List<CustomEmoji> emotes = emoteManager.searchEmotesByName(keyword);
 
             if (emotes.isEmpty()) {
-                ctx.reply().text(String.format("No emotes found for searched name: %s", keyword));
+                ctx.reply().errorEmbed(String.format("No emotes found for `%s`.", keyword));
                 return;
             }
 
@@ -94,10 +93,12 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             // Only the results delete themselves, so the other messages keep the invoke to reply to
             ctx.invocation().deleteInvokeIfPossible();
             for (String chunk : chunks) {
-                ctx.reply().text(chunk).thenAccept(msg -> msg.delete().queueAfter(5, TimeUnit.MINUTES));
+                ctx.reply().text(chunk).thenAccept(msg -> msg.delete()
+                    .queueAfter(ResponseLifetime.LONG.duration(), ResponseLifetime.LONG.unit()));
             }
         } catch (SQLException e) {
-            ctx.reply().text(e.getMessage());
+            LOGGER.error("Could not search emotes for {}.", keyword, e);
+            ctx.reply().errorEmbed("Something went wrong while searching emotes. Please try again later.");
         }
     }
 
@@ -111,7 +112,8 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             emoteManager.renameEmote(emote, newName);
             ctx.reply().text(String.format("The emote `%s` has been successfully renamed to `%s`", emote, newName));
         } catch (SQLException e) {
-            ctx.reply().text(e.getMessage());
+            LOGGER.error("Could not rename the emote {} to {}.", emote, newName, e);
+            ctx.reply().errorEmbed("Something went wrong while renaming the emote. Please try again later.");
         }
     }
 
@@ -141,14 +143,25 @@ public class EmoteCmd implements CommandMetadata, ExecutableCommand {
             return;
         }
 
+        // Webhooks only exist in text channels, not in threads or voice channels
+        if (!(ctx.channel() instanceof TextChannel channel)) {
+            ctx.reply().errorEmbed("I can only send emotes in text channels.");
+            return;
+        }
+
         ctx.invocation().deleteInvokeIfPossible();
 
         try {
-            Webhook webhook = getWebhook(ctx.channel().asTextChannel(), ctx.member().orElseThrow());
+            Webhook webhook = getWebhook(channel, ctx.member().orElseThrow());
             webhook.sendMessage(emote.getImageUrl()).queue(m -> webhook.delete().queue());
         } catch (IOException e) {
-            ctx.reply().text(e.getMessage());
+            reportSendFailure(ctx, e);
         }
+    }
+
+    private static void reportSendFailure(CommandContext ctx, IOException e) {
+        LOGGER.error("Could not send an emote as {}.", ctx.user().getName(), e);
+        ctx.reply().errorEmbed("Something went wrong while sending the emote. Please try again later.");
     }
 
     @Deprecated(forRemoval = true)

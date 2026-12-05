@@ -1,6 +1,5 @@
 package dev.zawarudo.holo.commands.image;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
@@ -9,6 +8,7 @@ import dev.zawarudo.holo.core.command.CommandContext;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.ImageResolver;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
+import dev.zawarudo.holo.utils.annotations.Deactivated;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Message;
 import org.jetbrains.annotations.NotNull;
@@ -17,9 +17,9 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+@Deactivated
 @CommandInfo(name = "upscale",
     description = "This command lets you Upscale a given image with Waifu2x. Please provide an image " +
         "as an attachment or as a link to process it. Alternatively, you can reply to a message " +
@@ -40,8 +40,6 @@ public class UpscaleCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
-
         Message referenced = ctx.message().map(Message::getReferencedMessage).orElse(null);
         Optional<String> url = referenced != null
             ? imageResolver.resolveImageUrl(referenced)
@@ -66,7 +64,7 @@ public class UpscaleCmd implements CommandMetadata, ExecutableCommand {
         embedBuilder.setTitle("Upscaled Image");
         embedBuilder.setImage(imageUrl);
         embedBuilder.setColor(getEmbedColor());
-        ctx.reply().embed(embedBuilder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(embedBuilder);
     }
 
     /**
@@ -88,10 +86,11 @@ public class UpscaleCmd implements CommandMetadata, ExecutableCommand {
         Process process = processBuilder.start();
         BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
         String result = reader.lines().collect(Collectors.joining("\n"));
-        JsonObject obj = JsonParser.parseString(result).getAsJsonObject();
-        if (obj == null || obj.get("err") != null) {
-            throw new IOException("No result!");
+        // DeepAI answers errors and outages with a body that has no output URL
+        try {
+            return JsonParser.parseString(result).getAsJsonObject().get("output_url").getAsString();
+        } catch (RuntimeException e) {
+            throw new IOException("Unexpected response from DeepAI: " + result, e);
         }
-        return obj.get("output_url").getAsString();
     }
 }

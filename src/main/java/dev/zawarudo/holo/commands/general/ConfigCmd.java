@@ -7,6 +7,7 @@ import dev.zawarudo.holo.commands.ModuleRegistry;
 import dev.zawarudo.holo.core.GuildConfig;
 import dev.zawarudo.holo.core.GuildConfigManager;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.Formatter;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
@@ -18,14 +19,13 @@ import org.slf4j.LoggerFactory;
 
 import java.sql.SQLException;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Command to change the configurations of the bot for the guild.
  */
 @CommandInfo(name = "config",
     description = "See and change the configuration of the bot for this guild.",
-    ownerOnly = true,
+    adminOnly = true,
     category = CommandCategory.GENERAL)
 public class ConfigCmd implements CommandMetadata, ExecutableCommand {
 
@@ -62,7 +62,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
                 else changeNSFW(ctx, cfg);
             }
             case "modules" -> showModules(ctx, cfg);
-            case "module" -> showModule(ctx, cfg);
+            case "module" -> handleModule(ctx, cfg);
             case "reset" -> resetConfiguration(ctx);
             default -> showUnknownConfigurationEmbed(ctx, cfg);
         }
@@ -84,7 +84,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .addField("NSFW", Formatter.asCodeBlock(cfg.isNSFWEnabled() ? "Enabled" : "Disabled"), true)
             .addField("Modules", Formatter.asCodeBlock(prefix + "config modules"), false);
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void showPrefixInfo(CommandContext ctx, GuildConfig cfg) {
@@ -100,7 +100,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             )
             .addField("Current Prefix", Formatter.asCodeBlock(prefix), false);
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void changePrefix(CommandContext ctx, GuildConfig cfg) {
@@ -111,7 +111,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setTitle("Prefix Changed")
             .addField("New Prefix", Formatter.asCodeBlock(newPrefix), false);
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
         saveChanges(ctx, cfg);
     }
 
@@ -130,7 +130,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             )
             .addField("Status", Formatter.asCodeBlock(cfg.isNSFWEnabled() ? "Enabled" : "Disabled"), false);
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void changeNSFW(CommandContext ctx, GuildConfig cfg) {
@@ -141,7 +141,7 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setTitle("NSFW Config Changed")
             .setDescription("NSFW commands are now **" + (nsfw ? "enabled" : "disabled") + "**.");
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
         saveChanges(ctx, cfg);
     }
 
@@ -150,8 +150,8 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setTitle("Command Modules")
             .setDescription(
                 "List of command modules and their status.\n" +
-                    "For details about a module, use:\n" +
-                    Formatter.asCodeBlock(cfg.getPrefix() + "config module <moduleId>")
+                    "For details about a module or to change its status, use:\n" +
+                    Formatter.asCodeBlock(cfg.getPrefix() + "config module <moduleId> [enable|disable]")
             );
 
         boolean any = false;
@@ -166,18 +166,15 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             builder.addField("No modules", "No modules registered.", false);
         }
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
-    private void showModule(CommandContext ctx, GuildConfig cfg) {
+    private void handleModule(CommandContext ctx, GuildConfig cfg) {
         String prefix = cfg.getPrefix();
 
         if (ctx.argCount() < 2) {
-            EmbedBuilder builder = new EmbedBuilder()
-                .setTitle("Missing module id")
-                .setDescription("Usage:\n" + Formatter.asCodeBlock(prefix + "config module <moduleId>"));
-
-            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+            ctx.reply().errorEmbed("Please provide a module id. Usage:\n"
+                + Formatter.asCodeBlock(prefix + "config module <moduleId> [enable|disable]"));
             return;
         }
 
@@ -185,28 +182,25 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
 
         CommandModule.ModuleId moduleId = CommandModule.ModuleId.fromId(rawId).orElse(null);
         if (moduleId == null) {
-            EmbedBuilder builder = new EmbedBuilder()
-                .setTitle("Unknown module")
-                .setDescription(
-                    "I don't know a module with the id `" + rawId + "`.\n" +
-                        "See all modules with:\n" +
-                        Formatter.asCodeBlock(prefix + "config modules")
-                );
-
-            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+            ctx.reply().errorEmbed("I don't know a module with the id `" + rawId + "`. See all modules with:\n"
+                + Formatter.asCodeBlock(prefix + "config modules"));
             return;
         }
 
         CommandModule module = moduleRegistry.find(moduleId).orElse(null);
         if (module == null) {
-            EmbedBuilder builder = new EmbedBuilder()
-                .setTitle("Module not registered")
-                .setDescription("Module `" + moduleId.id() + "` is known but not registered.");
-
-            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+            ctx.reply().errorEmbed("Module `" + moduleId.id() + "` is known but not registered.");
             return;
         }
 
+        if (ctx.argCount() == 2) {
+            showModule(ctx, cfg, module);
+        } else {
+            changeModule(ctx, cfg, module);
+        }
+    }
+
+    private void showModule(CommandContext ctx, GuildConfig cfg, CommandModule module) {
         boolean enabled = cfg.isModuleEnabled(module.id());
 
         EmbedBuilder builder = new EmbedBuilder()
@@ -215,11 +209,30 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .addField("Status", Formatter.asCodeBlock(enabled ? "Enabled" : "Disabled"), false)
             .addField(
                 "Hint",
-                "Change status via:\n" + Formatter.asCodeBlock(prefix + "config modules <enable|disable> " + module.id().id()),
+                "Change status via:\n" + Formatter.asCodeBlock(cfg.getPrefix() + "config module " + module.id().id() + " <enable|disable>"),
                 false
             );
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
+    }
+
+    private void changeModule(CommandContext ctx, GuildConfig cfg, CommandModule module) {
+        String action = ctx.args().get(2).toLowerCase(Locale.ROOT);
+        if (!action.equals("enable") && !action.equals("disable")) {
+            ctx.reply().errorEmbed("Please use `enable` or `disable`. Usage:\n"
+                + Formatter.asCodeBlock(cfg.getPrefix() + "config module " + module.id().id() + " <enable|disable>"));
+            return;
+        }
+
+        boolean enable = action.equals("enable");
+        cfg.setModuleEnabled(module.id(), enable);
+
+        EmbedBuilder builder = new EmbedBuilder()
+            .setTitle("Module Config Changed")
+            .setDescription("The `" + module.id().id() + "` module is now **" + (enable ? "enabled" : "disabled") + "**.");
+
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
+        saveChanges(ctx, cfg);
     }
 
     private void resetConfiguration(CommandContext ctx) {
@@ -232,18 +245,14 @@ public class ConfigCmd implements CommandMetadata, ExecutableCommand {
             .setDescription("My configuration for this server has been reset to the default settings.")
             .addField("Prefix", Formatter.asCodeBlock(prefix), false);
 
-        ctx.reply().embed(builder.build(), 30, TimeUnit.SECONDS);
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
 
         saveChanges(ctx, newCfg);
     }
 
     private void showUnknownConfigurationEmbed(CommandContext ctx, GuildConfig cfg) {
-        EmbedBuilder builder = new EmbedBuilder()
-            .setTitle("Unknown Configuration")
-            .setDescription(String.format("I don't know a configuration with the name `%s`. To see a " +
-                "list of configurations, use the following command:```%sconfig```", ctx.args().getFirst(), cfg.getPrefix()));
-
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().errorEmbed(String.format("I don't know a configuration with the name `%s`. To see a " +
+            "list of configurations, use the following command:```%sconfig```", ctx.args().getFirst(), cfg.getPrefix()));
     }
 
     /**

@@ -3,13 +3,13 @@ package dev.zawarudo.holo.commands.image;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "banner",
     description = "Retrieves the current banner of this guild. Note that a guild " +
@@ -22,18 +22,16 @@ public class BannerCmd implements CommandMetadata, ExecutableCommand {
         ctx.invocation().deleteInvokeIfPossible();
 
         Guild guild = ctx.guild().orElseThrow();
-        EmbedBuilder builder = new EmbedBuilder();
-
         String bannerUrl = guild.getBannerUrl();
 
         if (bannerUrl == null) {
-            builder.setTitle("No Banner Found!");
-            builder.setDescription("This guild doesn't seem to have a banner.");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
-        } else {
-            builder.setTitle("Banner of " + guild.getName(), bannerUrl + "?size=4096");
-            builder.setImage(bannerUrl + "?size=4096");
-            ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+            ctx.reply().errorEmbed("This server doesn't have a banner.");
+            return;
         }
+
+        EmbedBuilder builder = new EmbedBuilder();
+        builder.setTitle("Banner of " + guild.getName(), bannerUrl + "?size=4096");
+        builder.setImage(bannerUrl + "?size=4096");
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 }

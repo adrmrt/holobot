@@ -4,6 +4,7 @@ import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.database.Database;
 import dev.zawarudo.holo.utils.Formatter;
@@ -18,7 +19,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
 import java.lang.management.MemoryUsage;
 import java.lang.management.OperatingSystemMXBean;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "info",
     description = "Shows information about me",
@@ -48,7 +48,7 @@ public class BotInfoCmd implements CommandMetadata, ExecutableCommand {
         builder.addField("Database Size", "`" + new File(Database.getDbPath()).length() / 1024 / 1024 + "MB`", false);
         builder.addField("Source", "[GitHub](https://github.com/xHarlock/HoloBot)", false);
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private static String cpuInfo() {

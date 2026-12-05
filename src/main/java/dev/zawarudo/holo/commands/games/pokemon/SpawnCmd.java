@@ -43,9 +43,6 @@ public class SpawnCmd implements CommandMetadata, ExecutableCommand {
             } else if ("add".equalsIgnoreCase(args.getFirst())) {
                 // Make Pokémon spawn in a new text channel
                 pokemonSpawnManager.addChannel(channelId);
-
-                Pokemon pokemon = PokeApiClient.getRandomPokemonSpecies().getPokemon();
-                pokemonSpawnManager.spawnNewPokemon(channelId, pokemon);
                 return;
             }
             // Spawn specific Pokémon

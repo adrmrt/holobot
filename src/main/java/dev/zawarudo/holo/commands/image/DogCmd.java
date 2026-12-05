@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.DogCeoClient;
 import dev.zawarudo.holo.utils.Formatter;
@@ -21,7 +22,6 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "dog",
     description = "Fetches an image of a dog.",
@@ -85,7 +85,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setDescription("It's a **" + getFormattedName(breed) + "**!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void sendBreedListEmbed(CommandContext ctx) {
@@ -94,7 +94,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Available dog breeds");
         builder.setDescription(s);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private void sendDogImageEmbed(CommandContext ctx, String breed) {
@@ -113,7 +113,7 @@ public class DogCmd implements CommandMetadata, ExecutableCommand {
         builder.setTitle("Here is your " + getFormattedName(breed) + "!");
         builder.setImage(url);
         builder.setColor(getEmbedColor());
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     /**
