@@ -2,6 +2,7 @@ package dev.zawarudo.holo.commands.music;
 
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -10,7 +11,6 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Member;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "shuffle",
     description = "Shuffles the current queue.",
@@ -35,6 +35,6 @@ public class ShuffleCmd extends AbstractMusicCommand implements ExecutableComman
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Shuffled Queue");
         builder.setDescription(userName + " shuffled the queue!");
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
     }
 }

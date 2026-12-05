@@ -2,6 +2,7 @@ package dev.zawarudo.holo.commands.music;
 
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -10,7 +11,6 @@ import dev.zawarudo.holo.utils.annotations.Deactivated;
 import net.dv8tion.jda.api.EmbedBuilder;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
 
 // TODO: Fully implement the command
 
@@ -29,6 +29,6 @@ public class LoopCmd extends AbstractMusicCommand implements ExecutableCommand {
         musicManager.scheduler.looping = repeating;
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle(repeating ? "Loop enabled" : "Loop disabled");
-        ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+        ctx.reply().embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
     }
 }

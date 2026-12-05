@@ -18,6 +18,7 @@ import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
+import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
@@ -202,17 +203,29 @@ class DiscordSmokeIT {
 
         assertTrue(deletedWithin(invoke, TIMEOUT), "invoke was not deleted");
         assertEquals(target.getIdLong(), repliedTo(response));
+        String note = "\n-# Invoked by " + MarkdownSanitizer.escape(guild.getSelfMember().getEffectiveName());
+        assertTrue(response.getContentRaw().endsWith(note), "text reply to the target does not name the invoker");
     }
 
     @Test
-    void embedAndDeleteInvokeRemovesBothWhenTimerEnds() throws Exception {
-        // Without an id, countdown remove answers with a usage error that deletes itself and the invoke after 1 min
+    void errorRemovesKeptInvokeAfterThirtySeconds() throws Exception {
+        // Without an id, countdown remove answers with a usage error; countdown keeps the invoke until then
         Message invoke = invoke(managed, "countdown", "remove");
         Message response = nextResponse(managed);
 
         assertEquals(invoke.getIdLong(), repliedTo(response));
-        assertTrue(deletedWithin(response, Duration.ofSeconds(75)), "response was not deleted after 1 min");
-        assertTrue(deletedWithin(invoke, TIMEOUT), "invoke was not deleted with the response");
+        assertTrue(deletedWithin(response, Duration.ofSeconds(45)), "error was not deleted after 30 s");
+        assertTrue(deletedWithin(invoke, TIMEOUT), "invoke was not deleted with the error");
+    }
+
+    // JDA throws right away when the bot deletes another user's message without Manage Messages, which would fail invoke()
+    @Test
+    void errorWithoutManageMessagesLeavesInvokeAlone() throws Exception {
+        Message invoke = invoke(unmanaged, "countdown", "remove");
+        Message response = nextResponse(unmanaged);
+
+        assertEquals(invoke.getIdLong(), repliedTo(response));
+        assertEquals("Error", response.getEmbeds().getFirst().getTitle());
     }
 
     private static void awaitCommandsRegistered() throws InterruptedException {

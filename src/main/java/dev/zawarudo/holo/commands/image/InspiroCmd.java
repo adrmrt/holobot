@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.image;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.core.misc.EmbedColor;
 import dev.zawarudo.holo.utils.HoloHttp;
@@ -12,7 +13,6 @@ import dev.zawarudo.holo.utils.exceptions.HttpTransportException;
 import net.dv8tion.jda.api.EmbedBuilder;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
 
 /**
  * Command to fetch a quote from inspirobot.me and display it in an embed.
@@ -52,6 +52,6 @@ public class InspiroCmd implements CommandMetadata, ExecutableCommand {
             .setImage(imageUrl)
             .setColor(getEmbedColor());
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 }

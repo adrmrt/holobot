@@ -25,11 +25,11 @@ public class CoinFlipCmd implements CommandMetadata, ExecutableCommand {
 
         int times = parseTimes(ctx);
         if (times == -1) {
-            ctx.reply().text("Invalid argument! Please provide a positive non-zero integer as argument.");
+            ctx.reply().errorEmbed("Invalid argument! Please provide a positive non-zero integer as argument.");
             return;
         }
         if (times > MAX_COIN_FLIPS) {
-            ctx.reply().text(String.format("Hold on! My limit is %d coin flips at once.", MAX_COIN_FLIPS));
+            ctx.reply().errorEmbed(String.format("Hold on! My limit is %d coin flips at once.", MAX_COIN_FLIPS));
             return;
         }
 

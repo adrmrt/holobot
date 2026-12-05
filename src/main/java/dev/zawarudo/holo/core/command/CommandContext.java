@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
@@ -197,15 +196,6 @@ public final class CommandContext {
         return Optional.ofNullable(invocation.message());
     }
 
-    /**
-     * Names the invoker in the footer of an embed sent without {@link #reply()},
-     * such as a reply to a message the invoker replied to.
-     * {@link #reply()} adds this footer itself whenever it sends to the channel.
-     */
-    public void addInvokerFooter(@NotNull EmbedBuilder builder) {
-        addInvokerFooter(builder, invocation);
-    }
-
     static void addInvokerFooter(@NotNull EmbedBuilder builder, @NotNull Invocation invocation) {
         Member member = invocation.member();
         if (member != null) {
@@ -270,7 +260,13 @@ public final class CommandContext {
         @NotNull List<Member> mentionedMembers();
 
         /**
-         * Deletes the message that triggered the command if the bot has permission to do so.
+         * Returns {@code true} if the bot may delete the invoking message: in a server channel where it has Manage Messages.
+         * JDA's {@code delete()} throws right away otherwise, so check this before deleting the invoke directly.
+         */
+        boolean canDeleteInvoke();
+
+        /**
+         * Deletes the message that triggered the command if {@link #canDeleteInvoke()}.
          * Silently no-ops otherwise.
          */
         void deleteInvokeIfPossible();
@@ -311,26 +307,14 @@ public final class CommandContext {
         /** Sends an embed, with the given files attached. */
         CompletableFuture<Message> embed(@NotNull EmbedBuilder embed, @NotNull FileUpload... files);
 
-        /**
-         * Sends an embed and deletes it after the given duration.
-         *
-         * @param embed    the embed to send
-         * @param duration how long to wait before deletion
-         * @param unit     the time unit for {@code duration}
-         */
-        CompletableFuture<Message> embed(@NotNull MessageEmbed embed, int duration, TimeUnit unit);
+        /** Sends an embed that deletes itself once its lifetime ends. */
+        CompletableFuture<Message> embed(@NotNull MessageEmbed embed, @NotNull ResponseLifetime lifetime);
+
+        /** Sends several embeds in one message, such as an image gallery, that deletes itself once its lifetime ends. */
+        CompletableFuture<Message> embeds(@NotNull List<MessageEmbed> embeds, @NotNull ResponseLifetime lifetime);
 
         /** Sends a file without an embed. */
         void file(@NotNull FileUpload file);
-
-        /**
-         * Sends an embed and deletes both the reply and the invoking message after the given duration.
-         *
-         * @param embed    the embed to send
-         * @param duration how long to wait before deletion
-         * @param unit     the time unit for {@code duration}
-         */
-        void embedAndDeleteInvoke(@NotNull MessageEmbed embed, int duration, TimeUnit unit);
 
         /**
          * Sends an ephemeral text message. Falls back to a regular message in contexts
@@ -340,18 +324,20 @@ public final class CommandContext {
             text(content);
         }
 
-        /** Sends a pre-styled error embed containing the given message and deletes it after a delay. */
-        default void errorEmbed(@NotNull String content) {
-            errorEmbed(content, true);
-        }
-
         /**
          * Sends a pre-styled error embed containing the given message.
-         *
-         * @param content the error message to display
-         * @param delete  whether the embed should be automatically deleted after a delay
+         * In a server, the error and the invoking message delete themselves after {@link ResponseLifetime#ACKNOWLEDGEMENT},
+         * so a failed invocation leaves nothing behind.
+         * In a DM, the error stays, because the bot can't delete the invoking message there.
          */
-        void errorEmbed(@NotNull String content, boolean delete);
+        void errorEmbed(@NotNull String content);
+
+        /**
+         * Returns a reply that answers the given message instead of the invoking one, such as the message the invoker replied to.
+         * Its responses don't point to the invoker, so they name the invoker like a channel post does.
+         * Its errors still go to the invoker.
+         */
+        Reply to(@NotNull Message target);
     }
 
     private static String requireNonBlank(String s, String name) {

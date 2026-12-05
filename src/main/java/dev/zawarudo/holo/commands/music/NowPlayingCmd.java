@@ -4,6 +4,7 @@ import com.sedmelluq.discord.lavaplayer.player.AudioPlayer;
 import com.sedmelluq.discord.lavaplayer.track.AudioTrackInfo;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -13,7 +14,6 @@ import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.EmbedBuilder;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "now",
     description = "Shows information about the current track.",
@@ -33,7 +33,7 @@ public class NowPlayingCmd extends AbstractMusicCommand implements ExecutableCom
 
         if (audioPlayer.getPlayingTrack() == null) {
             builder.setDescription("I'm not playing any tracks right now");
-            ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+            ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
             return;
         }
 
@@ -48,6 +48,6 @@ public class NowPlayingCmd extends AbstractMusicCommand implements ExecutableCom
         builder.addField("Current Timestamp", timestamp, true);
         builder.addField("Link", "[Open](" + info.uri + ")", false);
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.STATUS);
     }
 }

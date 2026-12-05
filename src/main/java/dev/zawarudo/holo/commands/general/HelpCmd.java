@@ -4,6 +4,7 @@ import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.commands.CommandManager;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.Formatter;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
@@ -12,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @CommandInfo(name = "help",
@@ -58,12 +58,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
     }
 
     private void sendCommandNotFound(CommandContext ctx, String query) {
-        EmbedBuilder builder = new EmbedBuilder()
-            .setTitle("Command not found")
-            .setDescription("Please check for typos and try again!")
-            .addField("Tried", Formatter.asCodeBlock(query), false);
-
-        ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
+        ctx.reply().errorEmbed("I couldn't find a command called `" + query + "`. Please check for typos and try again!");
     }
 
     private void sendHelpPage(CommandContext ctx) {
@@ -93,7 +88,7 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
             builder.addField(category.getName(), Formatter.asCodeBlock(names), false);
         }
 
-        ctx.reply().embed(builder.build(), 2, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 
     private List<CommandMetadata> getVisibleCommands(CommandCategory category, CommandContext ctx) {
@@ -162,6 +157,6 @@ public class HelpCmd implements CommandMetadata, ExecutableCommand {
 
         builder.setColor(cmd.getEmbedColor());
 
-        ctx.reply().embed(builder.build(), 1, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 }

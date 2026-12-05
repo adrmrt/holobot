@@ -48,8 +48,14 @@ public class DeleteCmd implements CommandMetadata, ExecutableCommand {
             return;
         }
 
-        ctx.channel().retrieveMessageById(id).complete().delete().queue(v -> {
-        }, _ -> {
-        });
+        ctx.channel().retrieveMessageById(id).queue(
+            message -> message.delete().queue(null, _ -> {
+                // Ignore if someone already deleted the message
+            }),
+            _ -> {
+                builder.setTitle("Error");
+                builder.setDescription("I couldn't find a message with the id `" + id + "` in this channel!");
+                ctx.notifyOwner(builder);
+            });
     }
 }

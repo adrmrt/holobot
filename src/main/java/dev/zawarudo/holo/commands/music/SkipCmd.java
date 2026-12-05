@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.music;
 import com.jagrosh.jdautilities.commons.waiter.EventWaiter;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -133,6 +134,6 @@ public class SkipCmd extends AbstractMusicCommand implements ExecutableCommand {
             : "Now playing: `" + musicManager.audioPlayer.getPlayingTrack().getInfo().title + "`");
         builder.setColor(embedColor);
 
-        reply.embed(builder.build(), 30, TimeUnit.SECONDS);
+        reply.embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
     }
 }

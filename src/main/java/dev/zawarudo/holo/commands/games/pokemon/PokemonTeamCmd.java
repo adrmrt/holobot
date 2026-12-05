@@ -18,7 +18,6 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "pokemonteam",
     description = "Generates a Pokémon team",
@@ -30,40 +29,35 @@ public class PokemonTeamCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        EmbedBuilder builder = new EmbedBuilder();
-
-        // Display help page
-        if (!ctx.hasArgs()) {
-            ctx.reply().text("This feature is in development and thus not available yet. " +
+        // Add more stuff in the future, like the ability to create a custom team for users
+        if (!ctx.hasArgs() || !"random".equals(ctx.args().getFirst())) {
+            ctx.reply().errorEmbed("This feature is in development and thus not available yet. " +
                 "You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`");
-        } else if ("random".equals(ctx.args().getFirst())) {
-            ctx.reply().typing();
-
-            InputStream input;
-            try {
-                // Generate 6 random Pokémon ids
-                List<Integer> ids = new ArrayList<>();
-                for (int i = 0; i < 6; i++) {
-                    ids.add(PokeApiClient.nextRandomId());
-                }
-                List<Pokemon> pokemon = PokeApiClient.getPokemon(ids.stream().mapToInt(k -> k).toArray());
-                PokemonTeam team = new PokemonTeam(pokemon.toArray(new Pokemon[0]));
-                BufferedImage img = team.generateTeamImage();
-                input = ImageOperations.toInputStream(img);
-            } catch (IOException | InterruptedException | ExecutionException ex) {
-                builder.setTitle("Error");
-                builder.setDescription("Something went wrong while creating a Pokémon team. Please try again in a few minutes!");
-                ctx.reply().embed(builder.build(), 15, TimeUnit.SECONDS);
-                return;
-            }
-
-            builder.setTitle("Random Pokémon Team");
-            builder.setImage("attachment://pokemonteam.png");
-            FileUpload upload = FileUpload.fromData(input, "pokemonteam.png");
-            ctx.reply().embed(builder, upload);
-        } else {
-            // Add more stuff in the future, like the ability to create a custom team for users
-            ctx.reply().text("This feature is in development and thus not available yet. You probably meant `" + ctx.prefix().orElse("") + "pokemonteam random`");
+            return;
         }
+
+        ctx.reply().typing();
+
+        InputStream input;
+        try {
+            // Generate 6 random Pokémon ids
+            List<Integer> ids = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                ids.add(PokeApiClient.nextRandomId());
+            }
+            List<Pokemon> pokemon = PokeApiClient.getPokemon(ids.stream().mapToInt(k -> k).toArray());
+            PokemonTeam team = new PokemonTeam(pokemon.toArray(new Pokemon[0]));
+            BufferedImage img = team.generateTeamImage();
+            input = ImageOperations.toInputStream(img);
+        } catch (IOException | InterruptedException | ExecutionException ex) {
+            ctx.reply().errorEmbed("Something went wrong while creating a Pokémon team. Please try again in a few minutes!");
+            return;
+        }
+
+        EmbedBuilder builder = new EmbedBuilder();
+        builder.setTitle("Random Pokémon Team");
+        builder.setImage("attachment://pokemonteam.png");
+        FileUpload upload = FileUpload.fromData(input, "pokemonteam.png");
+        ctx.reply().embed(builder, upload);
     }
 }

@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.general;
 import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.utils.annotations.CommandInfo;
 import net.dv8tion.jda.api.EmbedBuilder;
@@ -12,7 +13,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
-import java.util.concurrent.TimeUnit;
 
 @CommandInfo(name = "serverinfo",
     description = "Shows information about the server",
@@ -57,6 +57,6 @@ public class ServerInfoCmd implements CommandMetadata, ExecutableCommand {
             builder.setImage(guild.getSplashUrl().replace(".png", ".webp") + "?size=4096");
         }
 
-        ctx.reply().embed(builder.build(), 5, TimeUnit.MINUTES);
+        ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
 }

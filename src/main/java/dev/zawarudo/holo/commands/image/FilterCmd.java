@@ -54,6 +54,13 @@ public class FilterCmd implements CommandMetadata, ExecutableCommand {
             return;
         }
 
+        final String filterName = args.getFirst();
+        final ImageFilter filter = FilterRegistry.get(filterName).orElse(null);
+        if (filter == null) {
+            ctx.reply().errorEmbed("Unknown filter: `" + filterName + "`");
+            return;
+        }
+
         // This command needs a message to read attachments / referenced message.
         final Message invokeMsg = ctx.message().orElse(null);
         if (invokeMsg == null) {
@@ -64,13 +71,6 @@ public class FilterCmd implements CommandMetadata, ExecutableCommand {
         final Optional<String> imageUrl = resolveImageUrl(invokeMsg);
         if (imageUrl.isEmpty()) {
             ctx.reply().errorEmbed("You need to provide an image!");
-            return;
-        }
-
-        final String filterName = args.getFirst();
-        final ImageFilter filter = FilterRegistry.get(filterName).orElse(null);
-        if (filter == null) {
-            ctx.reply().errorEmbed("Unknown filter: `" + filterName + "`");
             return;
         }
 

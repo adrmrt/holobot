@@ -16,9 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,7 +30,10 @@ class MessageReplyTest {
 
     /** Every call on a fake, as "fake.method", in order. */
     private final List<String> calls = new ArrayList<>();
+    /** The embeds of the last message sent with embeds, and the first of them. */
+    private List<MessageEmbed> sentEmbeds;
     private MessageEmbed sent;
+    private String sentText;
 
     @Test
     void repliesWithoutFooterWhileInvokeExists() {
@@ -73,28 +76,99 @@ class MessageReplyTest {
 
     @Test
     void timedEmbedGetsFooterAndDeletesItself() {
-        new MessageReply(invocation(true)).embed(EMBED, 30, TimeUnit.SECONDS);
+        new MessageReply(invocation(true)).embed(EMBED, ResponseLifetime.ACKNOWLEDGEMENT);
 
         assertEquals("Invoked by Holo", sent.getFooter().getText());
         assertTrue(calls.contains("sent.delete.queueAfter(30 SECONDS)"), calls::toString);
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void errorEmbedDeletesItselfOnlyWhenAsked(boolean delete) {
-        new MessageReply(invocation(false)).errorEmbed("Something broke", delete);
+    @Test
+    void errorEmbedDeletesItselfAndInvokeAfterThirtySeconds() {
+        new MessageReply(invocation(false)).errorEmbed("Something broke");
 
         assertEquals("Error", sent.getTitle());
-        assertEquals(delete, calls.contains("sent.delete.queueAfter(30 SECONDS)"), calls::toString);
+        assertEquals(List.of("message.replyEmbeds"), sends());
+        assertTrue(calls.contains("sent.delete.queueAfter(30 SECONDS)"), calls::toString);
+        assertTrue(calls.contains("message.delete.queueAfter(30 SECONDS)"), calls::toString);
     }
 
     @Test
-    void embedAndDeleteInvokeDeletesBothAfterTheDuration() {
-        new MessageReply(invocation(false)).embedAndDeleteInvoke(EMBED, 1, TimeUnit.MINUTES);
+    void errorEmbedLeavesAlreadyDeletedInvokeAlone() {
+        new MessageReply(invocation(true)).errorEmbed("Something broke");
+
+        assertEquals(List.of("channel.sendMessageEmbeds"), sends());
+        assertTrue(calls.contains("sent.delete.queueAfter(30 SECONDS)"), calls::toString);
+        assertFalse(calls.contains("message.delete.queueAfter(30 SECONDS)"), calls::toString);
+    }
+
+    // In a DM or without Manage Messages, JDA's delete() throws right away, so the error must not call it
+    @Test
+    void errorEmbedLeavesInvokeAloneWhenBotMayNotDeleteIt() {
+        new MessageReply(invocation(false, false)).errorEmbed("Something broke");
 
         assertEquals(List.of("message.replyEmbeds"), sends());
-        assertTrue(calls.contains("sent.delete.queueAfter(1 MINUTES)"), calls::toString);
-        assertTrue(calls.contains("message.delete.queueAfter(1 MINUTES)"), calls::toString);
+        assertTrue(calls.contains("sent.delete.queueAfter(30 SECONDS)"), calls::toString);
+        assertFalse(calls.contains("message.delete"), calls::toString);
+    }
+
+    @Test
+    void errorEmbedStaysInDm() {
+        new MessageReply(invocation(false, false, false)).errorEmbed("Something broke");
+
+        assertEquals(List.of("message.replyEmbeds"), sends());
+        assertFalse(calls.stream().anyMatch(call -> call.contains("delete")), calls::toString);
+    }
+
+    @Test
+    void textNamesInvokerAfterInvokeIsDeleted() {
+        new MessageReply(invocation(false)).text("hi");
+        assertEquals("hi", sentText);
+
+        new MessageReply(invocation(true)).text("hi");
+        assertEquals("hi\n-# Invoked by Holo", sentText);
+    }
+
+    // A full chunk of a long text goes without the note rather than over Discord's limit
+    @Test
+    void textTooLongForNoteGoesWithoutIt() {
+        String full = "a".repeat(Message.MAX_CONTENT_LENGTH);
+        new MessageReply(invocation(true)).text(full);
+
+        assertEquals(full, sentText);
+    }
+
+    @Test
+    void replyToTargetNamesInvoker() {
+        CommandContext.Reply toTarget = new MessageReply(invocation(false)).to(fake(Message.class, "target"));
+
+        toTarget.embed(new EmbedBuilder().setDescription("hi"));
+        assertEquals("Invoked by Holo", sent.getFooter().getText());
+
+        toTarget.text("hi");
+        assertEquals("hi\n-# Invoked by Holo", sentText);
+
+        assertEquals(List.of("target.replyEmbeds", "target.reply"), sends());
+    }
+
+    // The error is for the invoker, and the invoker's message goes with it, never the target
+    @Test
+    void errorOfReplyToTargetGoesToInvoke() {
+        new MessageReply(invocation(false)).to(fake(Message.class, "target")).errorEmbed("Something broke");
+
+        assertEquals(List.of("message.replyEmbeds"), sends());
+        assertTrue(calls.contains("message.delete.queueAfter(30 SECONDS)"), calls::toString);
+        assertFalse(calls.contains("target.delete.queueAfter(30 SECONDS)"), calls::toString);
+    }
+
+    @Test
+    void embedsGoInOneMessageWithFootersAndDeleteThemselves() {
+        MessageEmbed second = new EmbedBuilder().setDescription("second").build();
+        new MessageReply(invocation(true)).embeds(List.of(EMBED, second), ResponseLifetime.LONG);
+
+        assertEquals(List.of("channel.sendMessageEmbeds"), sends());
+        assertEquals(2, sentEmbeds.size());
+        sentEmbeds.forEach(embed -> assertEquals("Invoked by Holo", embed.getFooter().getText()));
+        assertTrue(calls.contains("sent.delete.queueAfter(5 MINUTES)"), calls::toString);
     }
 
     /** Returns the calls that sent a message, such as "message.reply". */
@@ -103,7 +177,25 @@ class MessageReplyTest {
     }
 
     private CommandContext.Invocation invocation(boolean invokeDeleted) {
+        return invocation(invokeDeleted, true);
+    }
+
+    private CommandContext.Invocation invocation(boolean invokeDeleted, boolean canDeleteInvoke) {
+        return invocation(invokeDeleted, canDeleteInvoke, true);
+    }
+
+    private CommandContext.Invocation invocation(boolean invokeDeleted, boolean canDeleteInvoke, boolean inGuild) {
         return new FakeInvocation() {
+            @Override
+            public boolean inGuild() {
+                return inGuild;
+            }
+
+            @Override
+            public boolean canDeleteInvoke() {
+                return canDeleteInvoke;
+            }
+
             @Override
             public MessageChannelUnion channel() {
                 return fake(MessageChannelUnion.class, "channel");
@@ -152,10 +244,15 @@ class MessageReplyTest {
         calls.add(name + "." + method);
         return switch (method) {
             case "replyEmbeds", "sendMessageEmbeds" -> {
-                sent = (MessageEmbed) args[0];
+                sentEmbeds = List.copyOf((Collection<MessageEmbed>) args[0]);
+                sent = sentEmbeds.getFirst();
                 yield fake(MessageCreateAction.class, "action");
             }
-            case "reply", "sendMessage", "replyFiles", "sendFiles" -> fake(MessageCreateAction.class, "action");
+            case "reply", "sendMessage" -> {
+                sentText = args[0].toString();
+                yield fake(MessageCreateAction.class, "action");
+            }
+            case "replyFiles", "sendFiles" -> fake(MessageCreateAction.class, "action");
             case "addFiles" -> proxy;
             // Discord accepts the message, so the success callback gets the sent message
             case "queue" -> {

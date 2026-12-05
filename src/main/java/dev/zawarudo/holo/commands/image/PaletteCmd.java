@@ -89,7 +89,11 @@ public class PaletteCmd implements CommandMetadata, ExecutableCommand {
     }
 
     private BufferedImage readImage(String url) throws URISyntaxException, IOException {
-        return ImageIO.read(new URI(url).toURL());
+        BufferedImage image = ImageIO.read(new URI(url).toURL());
+        if (image == null) {
+            throw new IOException("Not a readable image: " + url);
+        }
+        return image;
     }
 
     private ColorResult analyzeColors(BufferedImage image, int count) {

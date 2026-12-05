@@ -3,6 +3,7 @@ package dev.zawarudo.holo.commands.music;
 import com.jagrosh.jdautilities.commons.waiter.EventWaiter;
 import dev.zawarudo.holo.commands.CommandCategory;
 import dev.zawarudo.holo.core.command.CommandContext;
+import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.modules.music.GuildMusicManager;
 import dev.zawarudo.holo.modules.music.PlayerManager;
@@ -66,14 +67,14 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
             return;
         }
 
-        musicManager.setVoting(true);
-
         AudioChannelUnion voiceChannel = getConnectedChannel(guild);
 
         if (voiceChannel == null) {
             ctx.reply().errorEmbed("I am not connected to a voice channel!");
             return;
         }
+
+        musicManager.setVoting(true);
 
         List<Member> listeners = voiceChannel.getMembers().stream()
             .filter(m -> !m.getUser().isBot() && !getMemberVoiceState(m).isDeafened()).toList();
@@ -131,6 +132,6 @@ public class ClearCmd extends AbstractMusicCommand implements ExecutableCommand 
         builder.setDescription("My queue is now empty");
         builder.setColor(embedColor);
 
-        reply.embed(builder.build(), 30, TimeUnit.SECONDS);
+        reply.embed(builder.build(), ResponseLifetime.ACKNOWLEDGEMENT);
     }
 }

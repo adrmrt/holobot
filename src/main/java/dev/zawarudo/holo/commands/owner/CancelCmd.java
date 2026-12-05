@@ -21,8 +21,8 @@ public class CancelCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        ctx.invocation().deleteInvokeIfPossible();
         ctx.jda().cancelRequests();
+        ctx.invocation().deleteInvokeIfPossible();
         EmbedBuilder builder = new EmbedBuilder();
         builder.setTitle("Success");
         builder.setDescription("Cancelled all requests");

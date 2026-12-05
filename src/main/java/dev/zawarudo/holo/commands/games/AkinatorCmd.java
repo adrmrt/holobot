@@ -34,7 +34,7 @@ public class AkinatorCmd implements CommandMetadata, ExecutableCommand {
         long userId = ctx.user().getIdLong();
 
         if (sessions.hasActiveSession(userId)) {
-            ctx.reply().text("You already have an active Akinator game running. Please finish that game before starting a new one.");
+            ctx.reply().errorEmbed("You already have an active Akinator game running. Please finish that game before starting a new one.");
             return;
         }
 
@@ -53,13 +53,13 @@ public class AkinatorCmd implements CommandMetadata, ExecutableCommand {
         );
 
         if (!sessions.registerSession(session)) {
-            ctx.reply().text("You already have an active Akinator game running. Please finish that game before starting a new one.");
+            ctx.reply().errorEmbed("You already have an active Akinator game running. Please finish that game before starting a new one.");
             return;
         }
 
         ctx.message().ifPresentOrElse(
             session::start,
-            () -> ctx.reply().text("This command currently requires a message-based invocation.")
+            () -> ctx.reply().errorEmbed("This command currently requires a message-based invocation.")
         );
     }
 }
