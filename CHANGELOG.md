@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.13.1](https://github.com/adrmrt/holobot/compare/v3.13.0...v3.13.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **aoc:** end the timeline chart at today during December ([#305](https://github.com/adrmrt/holobot/issues/305)) ([fe03ea0](https://github.com/adrmrt/holobot/commit/fe03ea03cac8b447b89bd1fa9d85880d7739583b))
+* show the invoker once and stop replying to deleted messages ([#303](https://github.com/adrmrt/holobot/issues/303)) ([72ee6d8](https://github.com/adrmrt/holobot/commit/72ee6d8c7e9d73a4dd771b743bb15a6b6051340c))
+
 ## [3.13.0](https://github.com/adrmrt/holobot/compare/v3.12.0...v3.13.0) (2026-11-30)
 
 
