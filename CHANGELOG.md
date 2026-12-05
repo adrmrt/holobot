@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.14.0](https://github.com/adrmrt/holobot/compare/v3.13.1...v3.14.0) (2026-12-05)
+
+
+### Features
+
+* add config module toggles and make command responses uniform ([#306](https://github.com/adrmrt/holobot/issues/306)) ([aabc93e](https://github.com/adrmrt/holobot/commit/aabc93e42266493a5d51a1f9fd9c69f13e0ba87c))
+
+
+### Bug Fixes
+
+* **music:** stop the lyrics command from showing typing ([#308](https://github.com/adrmrt/holobot/issues/308)) ([989795c](https://github.com/adrmrt/holobot/commit/989795cd0689115a58c01dff281d570bd8ff8a1d))
+
 ## [3.13.1](https://github.com/adrmrt/holobot/compare/v3.13.0...v3.13.1) (2026-12-05)
 
 
