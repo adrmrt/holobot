@@ -18,7 +18,7 @@ public enum ChartType {
      */
     PART2_EFFORT,
     /**
-     * Cumulative stars of all members over December and after.
+     * Cumulative stars of all members over December up to today, and after December once it is over.
      */
     STARS_OVER_TIME
 }
