@@ -35,8 +35,6 @@ public class LyricsCmd extends AbstractMusicCommand implements ExecutableCommand
             return;
         }
 
-        ctx.reply().typing();
-
         Optional<Lyrics> result;
         try {
             result = LrclibClient.search(ctx.argString());
