@@ -40,7 +40,7 @@ import java.util.Objects;
         - `bars`: the same counts as side-by-side bars. Also `grouped`.
         - `effort`: the median minutes from the first to the second star of each day. Also `part2` or `p2`.
         - `pace`: when people got the first star of each day: on the unlock day, within a week, later in December or after December. Also `when` or `timing`.
-        - `timeline`: all stars collected over time, from December 1 to after December. Also `history`.
+        - `timeline`: all stars collected over time, from December 1 to today, or to after December once it is over. Also `history`.
 
         Without a year, the chart shows the latest event: this year's from December 1 on, last year's before. \
         Add a year from 2015 on to see an older event. The chart type and the year can be in any order.""",

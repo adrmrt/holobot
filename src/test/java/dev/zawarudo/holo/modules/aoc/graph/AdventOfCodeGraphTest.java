@@ -4,6 +4,7 @@ import dev.zawarudo.holo.modules.aoc.data.AdventDay;
 import dev.zawarudo.holo.modules.aoc.data.Leaderboard;
 import dev.zawarudo.holo.modules.aoc.data.Member;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.awt.image.BufferedImage;
@@ -40,6 +41,16 @@ class AdventOfCodeGraphTest {
 
         assertEquals(1500, image.getWidth());
         assertEquals(1200, image.getHeight());
+    }
+
+    // One column per December day up to today, plus "Later" once December is over
+    @ParameterizedTest
+    @CsvSource({"-1, 1", "0, 1", "4, 5", "30, 31", "31, 32", "400, 32"})
+    void starsOverTime_showsDaysUpToToday(int daysAfterUnlock, int columns) {
+        StarsOverTimeChart chart = new StarsOverTimeChart(LEADERBOARD, DAY1.plus(Duration.ofDays(daysAfterUnlock).plusHours(12)));
+
+        assertEquals(columns, chart.columns);
+        assertEquals(1500, chart.generateImage().getWidth());
     }
 
     // SOLVE_TIMING uses all four series colors, so a theme with fewer fails here

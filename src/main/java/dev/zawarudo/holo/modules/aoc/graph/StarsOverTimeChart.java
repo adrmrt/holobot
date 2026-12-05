@@ -10,20 +10,28 @@ import java.util.List;
 
 /**
  * Cumulative first and second stars of all members, as areas over time: one column per day of December
- * (AoC time), plus a last column for everything after December.
+ * (AoC time) up to today, plus a last column for everything after December once December is over.
  */
 public class StarsOverTimeChart extends AdventOfCodeGraph {
 
-    private static final int COLUMNS = 32;
+    /**
+     * The column after December 31.
+     */
+    private static final int LATER = 31;
 
     private final long[] part1Totals;
     private final long[] part2Totals;
 
     public StarsOverTimeChart(Leaderboard leaderboard) {
-        super(leaderboard, COLUMNS, leaderboard.members().stream().mapToInt(member -> member.part1().size()).sum());
+        this(leaderboard, Instant.now());
+    }
 
-        long[] part1 = new long[COLUMNS];
-        long[] part2 = new long[COLUMNS];
+    StarsOverTimeChart(Leaderboard leaderboard, Instant now) {
+        super(leaderboard, (int) Math.clamp(daysSinceUnlock(leaderboard.year(), now) + 1, 1, LATER + 1),
+            leaderboard.members().stream().mapToInt(member -> member.part1().size()).sum());
+
+        long[] part1 = new long[columns];
+        long[] part2 = new long[columns];
         for (Member member : leaderboard.members()) {
             member.part1().values().forEach(time -> part1[columnOf(time)]++);
             member.part2().values().forEach(time -> part2[columnOf(time)]++);
@@ -33,11 +41,17 @@ public class StarsOverTimeChart extends AdventOfCodeGraph {
     }
 
     /**
+     * Full days from the first unlock of the given year to the given time, negative before it.
+     */
+    private static long daysSinceUnlock(int year, Instant time) {
+        return Math.floorDiv(Duration.between(Leaderboard.unlockTime(year, 1), time).toSeconds(), 86400);
+    }
+
+    /**
      * The column of the given time: its December day, or the last column for any later time.
      */
     private int columnOf(Instant time) {
-        long days = Math.floorDiv(Duration.between(Leaderboard.unlockTime(leaderboard.year(), 1), time).toSeconds(), 86400);
-        return (int) Math.clamp(days, 0, COLUMNS - 1);
+        return (int) Math.clamp(daysSinceUnlock(leaderboard.year(), time), 0, columns - 1);
     }
 
     private static long[] runningTotal(long[] perColumn) {
@@ -55,11 +69,12 @@ public class StarsOverTimeChart extends AdventOfCodeGraph {
 
     @Override
     protected String columnLabel(int column) {
-        if (column == COLUMNS - 1) {
+        if (column == LATER) {
             return "Later";
         }
+        // 25 labels fit, as in the charts of the 25-day events
         int day = column + 1;
-        return day == 1 || day % 5 == 0 ? String.valueOf(day) : null;
+        return columns <= 25 || day == 1 || day % 5 == 0 ? String.valueOf(day) : null;
     }
 
     @Override
@@ -93,7 +108,7 @@ public class StarsOverTimeChart extends AdventOfCodeGraph {
         int bottom = OFFSET_Y1 + graphHeight;
         Polygon area = new Polygon();
         area.addPoint(OFFSET_X1, bottom);
-        for (int column = 0; column < COLUMNS; column++) {
+        for (int column = 0; column < columns; column++) {
             area.addPoint(OFFSET_X1 + (column + 1) * colWidth, bottom - (int) (graphHeight * totals[column] / maxCount));
         }
         area.addPoint(OFFSET_X1 + graphWidth, bottom);
