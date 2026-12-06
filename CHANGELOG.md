@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.0](https://github.com/adrmrt/holobot/compare/v3.14.0...v3.15.0) (2026-12-06)
+
+
+### Features
+
+* **aoc:** add quartiles, average and std to the part 2 effort chart ([#309](https://github.com/adrmrt/holobot/issues/309)) ([28662d8](https://github.com/adrmrt/holobot/commit/28662d868ea3835414a27054b0224264b1be9dc5))
+
 ## [3.14.0](https://github.com/adrmrt/holobot/compare/v3.13.1...v3.14.0) (2026-12-05)
 
 
