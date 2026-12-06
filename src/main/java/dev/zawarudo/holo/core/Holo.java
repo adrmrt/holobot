@@ -119,6 +119,7 @@ public class Holo extends ListenerAdapter {
         EmoteDao emoteDao = new EmoteDao(sqlManager);
         BlacklistedDao blacklistedDao = new BlacklistedDao(sqlManager);
         CountdownDao countdownDao = new CountdownDao(sqlManager);
+        MinecraftServerDao minecraftServerDao = new MinecraftServerDao(sqlManager);
 
         // Register services
         XkcdSyncService xkcdSyncService = new XkcdSyncService(xkcdDao, executors.io());
@@ -173,6 +174,7 @@ public class Holo extends ListenerAdapter {
             emoteManager,
             akinatorSessionManager,
             xkcdDao,
+            minecraftServerDao,
             xkcdSyncService,
             blacklistService,
             mediaSearchService,

@@ -3,6 +3,7 @@ package dev.zawarudo.holo.modules.minecraft;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -20,6 +21,8 @@ public class RconClient {
     private static final int TYPE_EXEC_COMMAND = 2;
     private static final int TYPE_AUTH = 3;
     private static final int SOCKET_TIMEOUT_MS = 8_000;
+    private static final int HEADER_LENGTH = 4 + 4 + 2;
+    private static final int MAX_PACKET_LENGTH = 8_192;
 
     /**
      * Authenticates and runs a single command against the RCON server, then closes the connection.
@@ -32,7 +35,8 @@ public class RconClient {
             throw new IllegalArgumentException("RCON password must be provided");
         }
 
-        try (Socket socket = new Socket(host, port)) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), SOCKET_TIMEOUT_MS);
             socket.setSoTimeout(SOCKET_TIMEOUT_MS);
             OutputStream out = socket.getOutputStream();
             InputStream in = socket.getInputStream();
@@ -71,6 +75,9 @@ public class RconClient {
             throw new IOException("RCON connection closed unexpectedly");
         }
         int length = ByteBuffer.wrap(lengthBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        if (length < HEADER_LENGTH || length > MAX_PACKET_LENGTH) {
+            throw new IOException("Malformed RCON packet");
+        }
 
         byte[] body = in.readNBytes(length);
         if (body.length < length) {
@@ -79,7 +86,7 @@ public class RconClient {
         ByteBuffer buffer = ByteBuffer.wrap(body).order(ByteOrder.LITTLE_ENDIAN);
         int requestId = buffer.getInt();
         buffer.getInt(); // type, unused
-        byte[] payload = new byte[length - 4 - 4 - 2];
+        byte[] payload = new byte[length - HEADER_LENGTH];
         buffer.get(payload);
         return new Packet(requestId, new String(payload, StandardCharsets.UTF_8));
     }

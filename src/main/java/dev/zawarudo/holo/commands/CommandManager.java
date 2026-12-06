@@ -5,12 +5,13 @@ import dev.zawarudo.holo.commands.anime.AnimeSearchCmd;
 import dev.zawarudo.holo.commands.anime.MangaSearchCmd;
 import dev.zawarudo.holo.commands.fun.*;
 import dev.zawarudo.holo.commands.games.AkinatorCmd;
-import dev.zawarudo.holo.commands.games.Mce2Cmd;
+import dev.zawarudo.holo.commands.games.MinecraftCmd;
 import dev.zawarudo.holo.commands.general.*;
 import dev.zawarudo.holo.commands.image.*;
 import dev.zawarudo.holo.commands.owner.*;
 import dev.zawarudo.holo.core.GuildConfigManager;
 import dev.zawarudo.holo.core.security.BlacklistService;
+import dev.zawarudo.holo.database.dao.MinecraftServerDao;
 import dev.zawarudo.holo.database.dao.XkcdDao;
 import dev.zawarudo.holo.modules.GitHubClient;
 import dev.zawarudo.holo.modules.MerriamWebsterClient;
@@ -50,6 +51,7 @@ public class CommandManager extends ListenerAdapter {
         EmoteManager emoteManager,
         AkinatorSessionManager akinatorSessionManager,
         XkcdDao xkcdDao,
+        MinecraftServerDao minecraftServerDao,
         XkcdSyncService xkcdSyncService,
         BlacklistService blacklistService,
         MediaSearchService mediaSearchService,
@@ -78,7 +80,7 @@ public class CommandManager extends ListenerAdapter {
 
         // Game Cmds
         addCommand(new AkinatorCmd(waiter, akinatorSessionManager));
-        addCommand(new Mce2Cmd());
+        addCommand(new MinecraftCmd(minecraftServerDao));
 
         // Image Cmds
         addCommand(new ActionCmd());

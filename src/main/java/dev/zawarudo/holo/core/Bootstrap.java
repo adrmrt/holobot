@@ -2,13 +2,18 @@ package dev.zawarudo.holo.core;
 
 import dev.zawarudo.holo.database.Database;
 import dev.zawarudo.holo.database.FlywayMigrator;
+import dev.zawarudo.holo.modules.minecraft.RconEndpoint;
 import dev.zawarudo.holo.utils.VersionInfo;
 import io.github.cdimascio.dotenv.Dotenv;
+import io.github.cdimascio.dotenv.DotenvEntry;
 import org.flywaydb.core.api.FlywayException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 
 import static dev.zawarudo.holo.core.BotConfig.mask;
 
@@ -85,9 +90,28 @@ public final class Bootstrap {
             .thesaurusKey(env.get("KEY_THESAURUS", ""))
             .catApiKey(env.get("CAT_API_KEY", ""))
             .malClientId(env.get("MAL_CLIENT_ID", ""))
-            .mce2RconPassword(env.get("MCE2_RCON_PASSWORD", ""))
-            .mce2RconPort(Integer.parseInt(env.get("MCE2_RCON_PORT", "25575")))
+            .minecraftRcon(readMinecraftRcon(env))
             .build();
+    }
+
+    /**
+     * Reads every {@code MC_RCON_*} variable. Logs only the name of a malformed one, because its value
+     * holds a password.
+     */
+    private static Map<String, RconEndpoint> readMinecraftRcon(Dotenv env) {
+        Map<String, RconEndpoint> endpoints = new HashMap<>();
+        for (DotenvEntry entry : env.entries()) {
+            if (!entry.getKey().startsWith("MC_RCON_") || entry.getValue().isBlank()) {
+                continue;
+            }
+            Optional<RconEndpoint> endpoint = RconEndpoint.parse(entry.getValue());
+            if (endpoint.isPresent()) {
+                endpoints.put(endpoint.get().address(), endpoint.get());
+            } else {
+                LOGGER.warn("Ignoring {}: expected '<address> <RCON port> <password>'.", entry.getKey());
+            }
+        }
+        return endpoints;
     }
 
     private static void checkDatabase() {

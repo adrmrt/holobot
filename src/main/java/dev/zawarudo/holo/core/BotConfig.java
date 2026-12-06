@@ -1,5 +1,9 @@
 package dev.zawarudo.holo.core;
 
+import dev.zawarudo.holo.modules.minecraft.RconEndpoint;
+
+import java.util.Map;
+
 /**
  * Immutable configuration for the Holo bot.
  * <p>
@@ -20,11 +24,11 @@ public final class BotConfig {
     private final String thesaurusKey;
     private final String catApiKey;
     private final String malClientId;
-    private final String mce2RconPassword;
-    private final int mce2RconPort;
 
     private final String defaultPrefix;
     private final String dbPath;
+
+    private final Map<String, RconEndpoint> minecraftRcon;
 
     private BotConfig(
         String botToken,
@@ -37,10 +41,9 @@ public final class BotConfig {
         String thesaurusKey,
         String catApiKey,
         String malClientId,
-        String mce2RconPassword,
-        int mce2RconPort,
         String defaultPrefix,
-        String dbPath
+        String dbPath,
+        Map<String, RconEndpoint> minecraftRcon
     ) {
         this.botToken = requireNonBlank(botToken, "botToken");
         this.ownerId = ownerId;
@@ -52,10 +55,9 @@ public final class BotConfig {
         this.thesaurusKey = thesaurusKey;
         this.catApiKey = nullToEmpty(catApiKey);
         this.malClientId = nullToEmpty(malClientId);
-        this.mce2RconPassword = nullToEmpty(mce2RconPassword);
-        this.mce2RconPort = mce2RconPort;
         this.defaultPrefix = defaultPrefix == null || defaultPrefix.isBlank() ? "<" : defaultPrefix;
         this.dbPath = dbPath;
+        this.minecraftRcon = Map.copyOf(minecraftRcon);
     }
 
     /**
@@ -129,20 +131,6 @@ public final class BotConfig {
     }
 
     /**
-     * RCON password for the MC Eternal 2 server.
-     */
-    public String getMce2RconPassword() {
-        return mce2RconPassword;
-    }
-
-    /**
-     * RCON port for the MC Eternal 2 server.
-     */
-    public int getMce2RconPort() {
-        return mce2RconPort;
-    }
-
-    /**
      * Default command prefix (defaults to {@code "<"}).
      */
     public String getDefaultPrefix() {
@@ -154,6 +142,13 @@ public final class BotConfig {
      */
     public String getDbPath() {
         return dbPath;
+    }
+
+    /**
+     * RCON access to Minecraft servers, keyed by the address that {@code mc list} shows.
+     */
+    public Map<String, RconEndpoint> getMinecraftRcon() {
+        return minecraftRcon;
     }
 
     /**
@@ -170,10 +165,9 @@ public final class BotConfig {
         private String thesaurusKey;
         private String catApiKey;
         private String malClientId;
-        private String mce2RconPassword;
-        private int mce2RconPort = 25575;
         private String defaultPrefix = "<";
         private String dbPath;
+        private Map<String, RconEndpoint> minecraftRcon = Map.of();
 
         public Builder botToken(String botToken) {
             this.botToken = botToken;
@@ -225,16 +219,6 @@ public final class BotConfig {
             return this;
         }
 
-        public Builder mce2RconPassword(String mce2RconPassword) {
-            this.mce2RconPassword = mce2RconPassword;
-            return this;
-        }
-
-        public Builder mce2RconPort(int mce2RconPort) {
-            this.mce2RconPort = mce2RconPort;
-            return this;
-        }
-
         public Builder defaultPrefix(String defaultPrefix) {
             this.defaultPrefix = defaultPrefix;
             return this;
@@ -242,6 +226,11 @@ public final class BotConfig {
 
         public Builder dbPath(String dbPath) {
             this.dbPath = dbPath;
+            return this;
+        }
+
+        public Builder minecraftRcon(Map<String, RconEndpoint> minecraftRcon) {
+            this.minecraftRcon = minecraftRcon;
             return this;
         }
 
@@ -260,10 +249,9 @@ public final class BotConfig {
                 thesaurusKey,
                 catApiKey,
                 malClientId,
-                mce2RconPassword,
-                mce2RconPort,
                 defaultPrefix,
-                dbPath
+                dbPath,
+                minecraftRcon
             );
         }
     }
@@ -286,10 +274,9 @@ public final class BotConfig {
             ", thesaurusKey=" + mask(thesaurusKey) +
             ", catApiKey=" + mask(catApiKey) +
             ", malClientId=" + mask(malClientId) +
-            ", mce2RconPassword=" + mask(mce2RconPassword) +
-            ", mce2RconPort=" + mce2RconPort +
             ", defaultPrefix='" + defaultPrefix + '\'' +
             ", dbPath='" + dbPath + '\'' +
+            ", minecraftRcon=" + minecraftRcon.keySet() +
             '}';
     }
 
