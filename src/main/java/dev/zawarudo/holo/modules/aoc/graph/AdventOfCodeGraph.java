@@ -128,7 +128,7 @@ public abstract class AdventOfCodeGraph {
         drawXAxisValues(g2d);
         drawYAxisValues(g2d);
         drawAxisLabels(g2d);
-        drawLegendSquares(g2d);
+        drawLegendMarkers(g2d);
 
         drawData(g2d);
 
@@ -171,7 +171,17 @@ public abstract class AdventOfCodeGraph {
         );
     }
 
-    protected record LegendEntry(String label, Color color) {
+    /**
+     * How a legend entry shows its color: a filled square, a hollow square, or a whisker with a line across its middle.
+     */
+    protected enum Marker {
+        SQUARE, BOX, WHISKER
+    }
+
+    protected record LegendEntry(String label, Color color, Marker marker) {
+        protected LegendEntry(String label, Color color) {
+            this(label, color, Marker.SQUARE);
+        }
     }
 
     protected void drawTitle(Graphics2D g2d) {
@@ -277,7 +287,7 @@ public abstract class AdventOfCodeGraph {
         g2d.drawString(text, startX, startY);
     }
 
-    protected void drawLegendSquares(Graphics2D g2d) {
+    protected void drawLegendMarkers(Graphics2D g2d) {
         g2d.setFont(font);
         FontMetrics metrics = g2d.getFontMetrics();
 
@@ -296,9 +306,32 @@ public abstract class AdventOfCodeGraph {
             int positionX = OFFSET_X1 + graphWidth / (2 * entries.size()) + i * (graphWidth / entries.size()) - elementWidth / 2;
 
             g2d.setColor(entry.color());
-            g2d.fillRect(positionX, squareHeight, squareSize, squareSize);
+            drawMarker(g2d, entry.marker(), positionX, squareHeight, squareSize);
             g2d.drawString(entry.label(), positionX + 2 * squareSize, textHeight);
         }
+    }
+
+    private void drawMarker(Graphics2D g2d, Marker marker, int x, int y, int size) {
+        Stroke stroke = g2d.getStroke();
+        g2d.setStroke(new BasicStroke(3));
+        switch (marker) {
+            case SQUARE -> g2d.fillRect(x, y, size, size);
+            case BOX -> g2d.drawRect(x, y, size, size);
+            case WHISKER -> {
+                drawWhisker(g2d, x + size / 2, y, y + size, size / 2);
+                g2d.drawLine(x, y + size / 2, x + size, y + size / 2);
+            }
+        }
+        g2d.setStroke(stroke);
+    }
+
+    /**
+     * Draws a vertical line with caps from {@code top} to {@code bottom}, centered on {@code x}, in the current paint.
+     */
+    protected void drawWhisker(Graphics2D g2d, int x, int top, int bottom, int capWidth) {
+        g2d.drawLine(x, top, x, bottom);
+        g2d.drawLine(x - capWidth / 2, top, x + capWidth / 2, top);
+        g2d.drawLine(x - capWidth / 2, bottom, x + capWidth / 2, bottom);
     }
 
     /**

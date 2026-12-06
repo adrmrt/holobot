@@ -10,13 +10,13 @@
     "series_colors": ["#009900", "#00CC00", "#66FF66", "#CCFFCC"]
   },
   {
-    "name": "theme_wood",
-    "background_color": "#E7D2B8",
-    "text_color": "#3E2723",
-    "grid_color": "#A1887F",
+    "name": "theme_light",
+    "background_color": "#FFFFFF",
+    "text_color": "#000000",
+    "grid_color": "#000000",
     "two_stars_color": "#B8860B",
-    "one_star_color": "#806B7E",
-    "no_stars_color": "#A0522D",
-    "series_colors": ["#33521F", "#4F7A28", "#6B8E23", "#93A85E"]
+    "one_star_color": "#6E6EB8",
+    "no_stars_color": "#E0605A",
+    "series_colors": ["#1E6B2E", "#2E8B3E", "#4CAF50", "#7BC67E"]
   }
 ]

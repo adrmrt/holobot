@@ -11,7 +11,7 @@ import java.util.List;
 
 public enum GraphTheme {
     AOC("theme_aoc"),
-    WOOD("theme_wood");
+    LIGHT("theme_light");
 
     private final String name;
 
