@@ -197,13 +197,11 @@ public class MinecraftCmd implements CommandMetadata, ExecutableCommand {
 
         String motd = extractMotd(response.description);
         if (!motd.isBlank()) {
-            builder.setDescription(motd);
+            builder.setDescription(Formatter.truncate(motd, MessageEmbed.DESCRIPTION_MAX_LENGTH));
         }
 
         List<String> onlinePlayers = onlinePlayerNames(response);
-        int online = response.players != null && response.players.sample != null
-            ? onlinePlayers.size()
-            : (response.players != null ? response.players.online : 0);
+        int online = response.players != null ? response.players.online : 0;
         int max = response.players != null ? response.players.max : 0;
         builder.addField("Address", Formatter.asCodeBlock(server.address()), false);
         builder.addField("Players", online + " / " + max, true);
@@ -352,21 +350,23 @@ public class MinecraftCmd implements CommandMetadata, ExecutableCommand {
 
     /**
      * Modern servers send the MOTD as a chat-component object (e.g. {@code {"text": "..."}})
-     * rather than plain text. Extracts the readable text either way.
+     * rather than plain text. Extracts the readable text either way, without the color codes and the
+     * spaces that servers use to center a line.
      */
-    private String extractMotd(String rawDescription) {
+    static String extractMotd(String rawDescription) {
         if (rawDescription == null || rawDescription.isBlank()) {
             return "";
         }
+        String text = rawDescription;
         try {
             JsonElement element = JsonParser.parseString(rawDescription);
             if (element.isJsonObject() && element.getAsJsonObject().has("text")) {
-                return element.getAsJsonObject().get("text").getAsString();
+                text = element.getAsJsonObject().get("text").getAsString();
             }
         } catch (JsonSyntaxException ignored) {
             // Not JSON, i.e. already plain text - used as is below.
         }
-        return rawDescription;
+        return stripColorCodes(text).lines().map(String::strip).collect(Collectors.joining("\n")).strip();
     }
 
     private List<String> onlinePlayerNames(MCPingResponse response) {
@@ -374,7 +374,7 @@ public class MinecraftCmd implements CommandMetadata, ExecutableCommand {
             return List.of();
         }
         return Arrays.stream(response.players.sample)
-            .map(p -> p.name)
+            .map(p -> stripColorCodes(p.name))
             .collect(Collectors.toList());
     }
 

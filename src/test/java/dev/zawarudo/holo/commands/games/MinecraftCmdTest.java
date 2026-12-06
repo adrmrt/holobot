@@ -69,6 +69,14 @@ class MinecraftCmdTest {
         assertEquals("TPS 20.0", MinecraftCmd.stripColorCodes("§aTPS §L20.0"));
     }
 
+    @Test
+    void extractMotd_colorCodesAndCenteringSpaces_areRemoved() {
+        assertEquals("Hypixel Network [1.8]\nHOLIDAY SALE", MinecraftCmd.extractMotd(
+            "§f      §aHypixel Network §c[1.8]\n§f   §c§lHOLIDAY SALE"));
+        assertEquals("A Minecraft Server", MinecraftCmd.extractMotd("{\"text\":\"§aA Minecraft Server\"}"));
+        assertEquals("", MinecraftCmd.extractMotd(null));
+    }
+
     private static MinecraftServer server(String name) {
         return new MinecraftServer(1L, name, "play.example.com", 25565);
     }
