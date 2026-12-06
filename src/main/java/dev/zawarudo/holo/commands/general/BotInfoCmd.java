@@ -46,7 +46,6 @@ public class BotInfoCmd implements CommandMetadata, ExecutableCommand {
         builder.addField("Java Version", "`" + VersionInfo.getJavaVersion() + "`", false);
         builder.addField("System Information", systemInfo, false);
         builder.addField("Database Size", "`" + new File(Database.getDbPath()).length() / 1024 / 1024 + "MB`", false);
-        builder.addField("Source", "[GitHub](https://github.com/xHarlock/HoloBot)", false);
 
         ctx.reply().embed(builder.build(), ResponseLifetime.LONG);
     }
