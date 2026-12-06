@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.16.0](https://github.com/adrmrt/holobot/compare/v3.15.0...v3.16.0) (2026-12-06)
+
+
+### Features
+
+* **games:** replace mce2 with a configurable mc command ([9f8a3cf](https://github.com/adrmrt/holobot/commit/9f8a3cf2420dcbc64fbb8e96efcbcb7428e41097))
+
+
+### Bug Fixes
+
+* **games:** show the reported player count and strip color codes ([#312](https://github.com/adrmrt/holobot/issues/312)) ([ff48aae](https://github.com/adrmrt/holobot/commit/ff48aaea72b6e0c8d71fc24232a1305dcb11eadb))
+
 ## [3.15.0](https://github.com/adrmrt/holobot/compare/v3.14.0...v3.15.0) (2026-12-06)
 
 
