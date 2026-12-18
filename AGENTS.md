@@ -46,6 +46,7 @@ Unit tests (`*Test`) run offline in `mvn test`, which CI runs on every pull requ
 Tests that call an external API are integration tests (`*IT`) and run in `mvn verify`, which only the nightly workflow runs.
 An integration test that needs a token reads it from `.env` and skips through a JUnit assumption when the token is missing.
 `DiscordSmokeIT` checks command responses in live Discord and runs only on demand; `docs/smoke-test.md` covers its setup, scope and run command.
+To see how a response looks in Discord, run `python scripts/screenshot.py "<command>"` and open the PNG it names; it starts the same test bot.
 
 ## Commits and releases
 

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<!--
+  Draws one message the way Discord's dark theme shows it. MessageScreenshot fills in the message and captures the page.
+  Sizes and colors come from Discord's own stylesheet (2026-12). Its font, gg sans, has to be installed on the computer:
+  Discord's website doesn't let other pages load it. Without it, text can wrap at a different word.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<style>
+  :root {
+    --background: hsl(240 7.143% 10.98%); --surface: hsl(240 6.494% 15.098%); --text: hsl(240 6.667% 94.118%);
+    --strong: hsl(0 0% 98.431%); --subtle: hsl(231.429 4.348% 68.431%); --muted: hsl(232.5 3.96% 60.392%);
+    --link: hsl(212.795 82.564% 61.765%); --code: hsl(234.935 85.556% 64.706% / .078); --spine: hsl(234 6.579% 29.804%);
+    --border: hsl(240 4% 60.784% / .2); --border-subtle: hsl(240 4% 60.784% / .122); --blurple: hsl(234.935 85.556% 64.706%);
+    --mention: hsl(227.442 100% 83.137%); --mention-background: hsl(234.935 85.556% 64.706% / .239);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--background); font: 400 16px/1.375rem "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--text); }
+  a { color: var(--link); text-decoration: none; word-break: break-word; }
+  img { display: block; }
+
+  .message { position: relative; padding: 18px 48px 2px 72px; }
+  .avatar { position: absolute; left: 16px; margin-top: 2px; width: 40px; height: 40px; border-radius: 50%; }
+  .header { color: var(--muted); min-height: 1.375rem; }
+  .username { color: var(--strong); font-weight: 500; }
+  .app { display: inline-flex; align-items: center; position: relative; top: .1rem; height: .9375rem; margin: .2em 0 0 .25rem; padding: 0 .275rem; border-radius: 4px; background: var(--blurple); color: #fff; font-size: .625rem; font-weight: 600; vertical-align: top; }
+  .time { margin-left: .25rem; font-size: .75rem; font-weight: 500; }
+  .edited { color: var(--muted); font-size: .625rem; }
+
+  .reply { position: relative; display: flex; align-items: center; margin-bottom: 4px; color: var(--text); font-size: .875rem; line-height: 1.125rem; white-space: nowrap; }
+  .reply::before { content: ""; position: absolute; left: -37px; top: 50%; width: 33px; height: 13px; border: solid var(--spine); border-width: 2px 0 0 2px; border-top-left-radius: 6px; }
+  .reply > img { width: 16px; height: 16px; margin-right: .25rem; border-radius: 50%; }
+  .reply .app { top: 0; margin: 0 .25rem 0 0; }
+  .reply .username { margin-right: .25rem; opacity: .64; }
+  .reply .preview { overflow: hidden; text-overflow: ellipsis; opacity: .64; }
+
+  .markup { white-space: break-spaces; overflow-wrap: break-word; }
+  .markup strong { font-weight: 700; }
+  .markup h1, .markup h2, .markup h3 { margin: 16px 0 8px; color: var(--strong); font-weight: 600; line-height: 1.375em; }
+  .markup h1 { font-size: 1.5rem; } .markup h2 { font-size: 1.25rem; } .markup h3 { font-size: 1rem; }
+  .markup h1:first-child, .markup h2:first-child { margin-top: 8px; } .markup h3:first-child { margin-top: 4px; }
+  .markup small { display: block; color: var(--subtle); font-size: .875rem; line-height: 1.203rem; }
+  .markup ul, .markup ol { margin: 4px 0 0 16px; padding: 0; } .markup ol { margin-left: 1.6em; }
+  .markup li { margin-bottom: 4px; } .markup li ul { list-style-type: circle; margin-bottom: 0; }
+  .markup blockquote { max-width: 90%; margin: 0; padding: 0 8px 0 12px; border-left: 4px solid var(--spine); border-radius: 4px; color: var(--subtle); }
+  .markup code { padding: 0 .2em; border: 1px solid var(--border); border-radius: 4px; background: var(--code); font: 85%/1.125rem "gg mono", "Source Code Pro", Consolas, monospace; white-space: pre-wrap; }
+  .markup pre { max-width: 90%; margin: 6px 0 0; } .markup pre code { display: block; padding: .5em; font-size: .875rem; }
+  .mention { padding: 0 2px; border-radius: 3px; background: var(--mention-background); color: var(--mention); font-weight: 500; }
+  .timestamp { padding: 0 2px; border-radius: 3px; background: hsl(240 4% 60.784% / .161); }
+  .spoiler { border-radius: 4px; background: hsl(240 4% 35%); color: transparent; } .spoiler * { visibility: hidden; }
+  .emoji { display: inline-block; width: 1.375em; height: 1.375em; vertical-align: bottom; object-fit: contain; }
+  .jumbo .emoji { width: 3rem; height: 3rem; }
+
+  .accessories { display: grid; justify-items: start; row-gap: .25rem; padding: .125rem 0; }
+  .embed { max-width: max-content; border: 1px solid var(--border-subtle); border-left: 4px solid var(--border); border-radius: 4px; background: var(--surface); }
+  .grid { display: grid; grid-template-columns: auto; max-width: 516px; padding: .125rem 1rem 1rem .75rem; }
+  .embed.has-image .grid { max-width: 432px; }
+  .grid.has-thumbnail { grid-template-columns: minmax(0, 1fr) min-content; }
+  .grid > * { grid-column: 1; min-width: 0; margin-top: 8px; }
+  .embed .markup { font-size: .875rem; line-height: 1.125rem; white-space: pre-line; } .embed .markup pre, .embed .markup blockquote { max-width: 100%; }
+  .embed .emoji { width: 18px; height: 18px; }
+  .provider { color: var(--subtle); font-size: .75rem; line-height: 1rem; }
+  .author { display: flex; align-items: center; color: var(--strong); font-size: .875rem; font-weight: 600; line-height: 1.125rem; }
+  .author a { color: var(--strong); } .author img { width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; object-fit: contain; }
+  .embed .title { color: var(--strong); font-size: 1rem; font-weight: 600; line-height: 1.375rem; }
+  .fields { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+  .field { min-width: 0; } .embed .field .name { margin-bottom: 2px; color: var(--strong); font-weight: 600; }
+  .thumbnail { grid-column: 2 !important; grid-row: 1 / 8; justify-self: end; margin-left: 16px; border-radius: 4px; }
+  .media { margin-top: 16px !important; border-radius: 4px; } .has-thumbnail .media, .has-thumbnail .footer { grid-column: 1 / 3; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 400px; overflow: hidden; } .gallery img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 1; }
+  .footer { display: flex; align-items: center; font-size: .75rem; font-weight: 500; line-height: 1rem; } .footer img { width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; object-fit: contain; }
+  .attachment { border-radius: 8px; } .file { padding: 16px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface); } .file small { display: block; color: var(--muted); font-size: .75rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+  .button { display: flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border: 1px solid hsl(240 4% 60.784% / .039); border-radius: 8px; background: hsl(240 4% 60.784% / .122); color: #fff; font-size: .875rem; font-weight: 500; line-height: 1.125rem; }
+  .button.s1 { background: var(--blurple); } .button.s3 { background: hsl(145 100% 26%); } .button.s4 { background: hsl(355.636 64.706% 50%); } .button.disabled { opacity: .5; }
+  .reaction { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid transparent; border-radius: 8px; background: hsl(240 4% 60.784% / .08); color: var(--subtle); font-size: 1rem; font-weight: 600; } .reaction .emoji { width: 1rem; height: 1rem; } .reaction.me { border-color: var(--blurple); background: var(--mention-background); }
+  .unsupported { padding: 8px; border: 2px dashed hsl(355 65% 60%); color: hsl(355 65% 70%); }
+</style>
+<body>
+<script id="data" type="application/json">{{message}}</script>
+<script>
+// A bot running on Windows sends \r\n for String.format's %n, and Discord shows it as one line break
+const message = JSON.parse(document.getElementById("data").textContent,
+  (_, value) => typeof value === "string" ? value.replaceAll("\r\n", "\n") : value);
+// Names that Discord's message data leaves out, added by the caller
+const names = { users: {}, channels: {}, roles: {}, ...message._names };
+
+// Text only ever reaches the page as text nodes, so a message can't inject HTML
+function el(tag, className, ...children) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  e.append(...children.flat().filter(c => c != null && c !== ""));
+  return e;
+}
+
+function image(className, url, fallback) {
+  const e = el("img", className);
+  if (fallback != null) e.onerror = () => e.replaceWith(fallback);
+  e.src = url;
+  return e;
+}
+
+/** Scales an image down to fit, and never up. */
+function fitted(className, media, maxWidth, maxHeight) {
+  const e = image(className, media.proxy_url ?? media.url);
+  if (media.width && media.height) {
+    const scale = Math.min(1, maxWidth / media.width, maxHeight / media.height);
+    e.width = Math.round(media.width * scale);
+    e.height = Math.round(media.height * scale);
+  } else {
+    e.style.maxWidth = maxWidth + "px";
+    e.style.maxHeight = maxHeight + "px";
+  }
+  return e;
+}
+
+function link(url, ...children) {
+  const e = el("a", "", ...children);
+  e.href = url;
+  return e;
+}
+
+const format = (date, options) => new Intl.DateTimeFormat("en-US", options).format(date);
+
+function relative(date) {
+  const seconds = (date - Date.now()) / 1000;
+  const units = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+  const [unit, size] = units.find(([, s]) => Math.abs(seconds) >= s) ?? units.at(-1);
+  return new Intl.RelativeTimeFormat("en-US", { numeric: "auto" }).format(Math.round(seconds / size), unit);
+}
+
+function timestamp(seconds, style = "f") {
+  const date = new Date(seconds * 1000);
+  const styles = {
+    t: { timeStyle: "short" }, T: { timeStyle: "medium" }, d: { dateStyle: "short" }, D: { dateStyle: "long" },
+    f: { dateStyle: "long", timeStyle: "short" }, F: { dateStyle: "full", timeStyle: "short" },
+  };
+  return style === "R" ? relative(date) : format(date, styles[style]);
+}
+
+function calendar(iso) {
+  const date = new Date(iso);
+  const time = format(date, { timeStyle: "short" });
+  return date.toDateString() === new Date().toDateString() ? "Today at " + time : format(date, { dateStyle: "short" }) + ", " + time;
+}
+
+const customEmoji = (id, name) => image("emoji", `https://cdn.discordapp.com/emojis/${id}.png?size=96`, `:${name}:`);
+
+/** Discord shows Twemoji instead of the system's emoji. */
+function emojis(text) {
+  return text.split(/(\p{RGI_Emoji})/v).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const points = [...part].map(c => c.codePointAt(0).toString(16));
+    const name = (points.includes("200d") ? points : points.filter(p => p !== "fe0f")).join("-");
+    return image("emoji", `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/${name}.svg`, part);
+  });
+}
+
+const INLINE = [
+  [/\\([^\p{L}\p{N}\s])/uy, m => m[1]],
+  [/(`+)([^]*?[^`])\1(?!`)/y, m => el("code", "", m[2].trim())],
+  [/\[((?:\\.|[^\[\]\\]|\[[^\]]*\])+)\]\(<?(https?:\/\/(?:[^\s<>()]|\([^\s<>()]*\))+)>?(?:\s+"[^"]*")?\)/y, m => link(m[2], inline(m[1]))],
+  [/<(https?:\/\/[^\s>]+)>/y, m => link(m[1], m[1])],
+  [/https?:\/\/[^\s<]+[^\s<.,:;"'\])]/y, m => link(m[0], m[0])],
+  [/<a?:(\w+):(\d+)>/y, m => customEmoji(m[2], m[1])],
+  [/<t:(-?\d+)(?::([tTdDfFR]))?>/y, m => el("span", "timestamp", timestamp(+m[1], m[2]))],
+  [/<@!?(\d+)>/y, m => el("span", "mention", "@" + userName({ id: m[1], ...message.mentions?.find(u => u.id === m[1]) }))],
+  [/<@&(\d+)>/y, m => el("span", "mention", "@" + (names.roles[m[1]] ?? "unknown-role"))],
+  [/<#(\d+)>/y, m => el("span", "mention", "# " + (names.channels[m[1]] ?? "unknown"))],
+  [/<\/([^:>]+):\d+>/y, m => el("span", "mention", "/" + m[1])],
+  [/\*\*([^]+?)\*\*(?!\*)/y, m => el("strong", "", inline(m[1]))],
+  [/__([^]+?)__(?!_)/y, m => el("u", "", inline(m[1]))],
+  [/\*(?=\S)((?:\*\*|[^*])+?)\*(?!\*)/y, m => el("em", "", inline(m[1]))],
+  [/(?<![\p{L}\p{N}_])_((?:__|[^_])+?)_(?![\p{L}\p{N}_])/uy, m => el("em", "", inline(m[1]))],
+  [/~~([^]+?)~~/y, m => el("s", "", inline(m[1]))],
+  [/\|\|([^]+?)\|\|/y, m => el("span", "spoiler", inline(m[1]))],
+];
+
+function inline(text) {
+  const out = [];
+  let plain = "";
+  const flush = () => { out.push(...emojis(plain)); plain = ""; };
+  for (let i = 0; i < text.length;) {
+    let match = null;
+    const rule = INLINE.find(([regex]) => { regex.lastIndex = i; return (match = regex.exec(text)); });
+    if (!rule) { plain += text[i++]; continue; }
+    const node = rule[1](match);
+    if (typeof node === "string") plain += node; else { flush(); out.push(node); }
+    i += match[0].length;
+  }
+  flush();
+  return out;
+}
+
+function list(lines) {
+  const [, indent, marker] = lines[0];
+  const e = el(/\d/.test(marker) ? "ol" : "ul");
+  if (e.tagName === "OL") e.start = parseInt(marker);
+  while (lines.length) {
+    if (lines[0][1].length > indent.length && e.lastChild) {
+      const nested = [];
+      while (lines.length && lines[0][1].length > indent.length) nested.push(lines.shift());
+      e.lastChild.append(list(nested));
+    } else {
+      e.append(el("li", "", inline(lines.shift()[3])));
+    }
+  }
+  return e;
+}
+
+function blocks(text) {
+  const out = [];
+  text.split(/```(?:[\w+.#-]*\n)?\n*([^]*?)\n*```\n?/).forEach((part, i) => {
+    if (i % 2) { out.push(el("pre", "", el("code", "", part))); return; }
+    const lines = part.split("\n");
+    let plain = [];
+    const flush = block => {
+      // A line break right before a block doesn't show, so a blank line needs a second one
+      if (plain.length) out.push(...inline(plain.join("\n") + (block && plain.at(-1) === "" ? "\n" : "")));
+      plain = [];
+      if (block) out.push(block);
+    };
+    const LIST = /^( *)([-*]|\d+\.) +(.*)$/;
+    while (lines.length) {
+      const line = lines.shift();
+      let m;
+      if ((m = /^(#{1,3}) +(.+)$/.exec(line))) flush(el("h" + m[1].length, "", inline(m[2])));
+      else if ((m = /^-# +(.+)$/.exec(line))) flush(el("small", "", inline(m[1])));
+      else if ((m = /^>>> (.*)$/.exec(line))) flush(el("blockquote", "", blocks([m[1], ...lines.splice(0)].join("\n"))));
+      else if ((m = /^> (.*)$/.exec(line))) {
+        const quoted = [m[1]];
+        while (lines[0]?.startsWith("> ")) quoted.push(lines.shift().slice(2));
+        flush(el("blockquote", "", blocks(quoted.join("\n"))));
+      } else if ((m = LIST.exec(line))) {
+        const items = [m];
+        while (lines.length && (m = LIST.exec(lines[0]))) { items.push(m); lines.shift(); }
+        flush(list(items));
+      } else plain.push(line);
+    }
+    flush();
+  });
+  return out;
+}
+
+const userName = user => names.users[user.id]?.name ?? user.global_name ?? user.username ?? "unknown-user";
+const avatarUrl = user => names.users[user.id]?.avatar ?? (user.avatar
+  ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=80`
+  : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(user.id) >> 22n) % 6n)}.png`);
+
+function userNode(user) {
+  const e = el("span", "username", userName(user));
+  if (names.users[user.id]?.color) e.style.color = names.users[user.id].color;
+  return e;
+}
+
+function reply() {
+  if (message.type !== 19) return null;
+  const target = message.referenced_message;
+  if (!target) return el("div", "reply", el("em", "preview", "Original message was deleted"));
+  const preview = target.content ? inline(target.content.replaceAll("\n", " ")) : el("em", "", "Click to see attachment");
+  return el("div", "reply", image("", avatarUrl(target.author)), target.author.bot ? el("span", "app", "APP") : null,
+    userNode(target.author), el("span", "preview", preview));
+}
+
+function content() {
+  const text = message.content ?? "";
+  if (!text && !message.edited_timestamp) return null;
+  const onlyEmojis = text && !text.replace(/<a?:\w+:\d+>|\p{RGI_Emoji}|\s/gv, "");
+  return el("div", "markup" + (onlyEmojis ? " jumbo" : ""), blocks(text),
+    message.edited_timestamp ? el("span", "edited", " (edited)") : null);
+}
+
+/** Places inline fields next to each other, at most three in a row. */
+function fields(all) {
+  const grid = el("div", "fields");
+  for (let i = 0; i < all.length;) {
+    let row = 1;
+    if (all[i].inline) while (row < 3 && all[i + row]?.inline) row++;
+    for (let c = 0; c < row; c++) {
+      const e = el("div", "field", el("div", "markup name", inline(all[i + c].name)), el("div", "markup", blocks(all[i + c].value)));
+      e.style.gridColumn = `${1 + c * 12 / row} / ${1 + (c + 1) * 12 / row}`;
+      grid.append(e);
+    }
+    i += row;
+  }
+  return grid;
+}
+
+function embedNode(embed, images) {
+  const video = embed.video && embed.thumbnail;
+  const media = images.length ? images : video ? [embed.thumbnail] : [];
+  const thumbnail = video ? null : embed.thumbnail;
+  const icon = part => part.icon_url ? image("", part.proxy_icon_url ?? part.icon_url) : null;
+  const footer = [embed.footer?.text, embed.timestamp ? calendar(embed.timestamp) : null].filter(Boolean).join(" \u2022 ");
+  const grid = el("div", "grid" + (thumbnail ? " has-thumbnail" : ""),
+    embed.provider?.name ? el("div", "provider", embed.provider.name) : null,
+    embed.author ? el("div", "author", icon(embed.author), embed.author.url ? link(embed.author.url, embed.author.name) : embed.author.name) : null,
+    embed.title ? el("div", "markup title", embed.url ? link(embed.url, inline(embed.title)) : inline(embed.title)) : null,
+    embed.description ? el("div", "markup", blocks(embed.description)) : null,
+    embed.fields?.length ? fields(embed.fields) : null,
+    media.length > 1 ? el("div", "media gallery", media.slice(0, 4).map(i => image("", i.proxy_url ?? i.url))) : null,
+    media.length === 1 ? fitted("media", media[0], 400, 300) : null,
+    footer ? el("div", "footer", embed.footer ? icon(embed.footer) : null, emojis(footer)) : null,
+    thumbnail ? fitted("thumbnail", thumbnail, 80, 80) : null);
+  const e = el("article", "embed" + (media.length ? " has-image" : ""), grid);
+  if (embed.color) e.style.borderLeftColor = "#" + embed.color.toString(16).padStart(6, "0");
+  return e;
+}
+
+/** Discord shows embeds in a row that share a URL as one embed with a gallery. */
+function embeds() {
+  const groups = [];
+  for (const embed of message.embeds ?? []) {
+    const last = groups.at(-1);
+    if (last && embed.url && embed.image && last[0].url === embed.url) last.push(embed); else groups.push([embed]);
+  }
+  return groups.map(g => embedNode(g[0], g.map(e => e.image).filter(Boolean)));
+}
+
+function attachment(file) {
+  if (file.content_type?.startsWith("image/")) return fitted("attachment", file, 550, 350);
+  return el("div", "file", link(file.url, file.filename), el("small", "", (file.size / 1024).toFixed(2) + " KB"));
+}
+
+const emojiNode = emoji => emoji.id ? customEmoji(emoji.id, emoji.name) : emojis(emoji.name);
+const unsupported = what => el("div", "unsupported", "Not drawn in this screenshot: " + what);
+
+function component(c) {
+  if (c.type !== 1) return unsupported("component type " + c.type);
+  return el("div", "row", c.components.map(b => b.type === 2
+    ? el("div", `button s${b.style}` + (b.disabled ? " disabled" : ""), b.emoji ? emojiNode(b.emoji) : null, b.label)
+    : unsupported("component type " + b.type)));
+}
+
+document.body.append(el("div", "message",
+  reply(),
+  image("avatar", avatarUrl(message.author)),
+  el("div", "header", userNode(message.author), message.author.bot ? el("span", "app", "APP") : null,
+    el("span", "time", format(new Date(message.timestamp), { timeStyle: "short" }))),
+  content(),
+  el("div", "accessories",
+    (message.attachments ?? []).map(attachment),
+    embeds(),
+    (message.components ?? []).map(component),
+    message.poll ? unsupported("poll") : null,
+    message.sticker_items?.length ? unsupported("sticker") : null,
+    message.reactions?.length ? el("div", "row", message.reactions.map(r =>
+      el("div", "reaction" + (r.me ? " me" : ""), emojiNode(r.emoji), String(r.count)))) : null)));
+</script>
+</body>
+</html>
