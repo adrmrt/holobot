@@ -99,6 +99,37 @@ mvn verify -Dit.test=DiscordSmokeIT -Dtest=none -Dsurefire.failIfNoSpecifiedTest
 A run takes about 2 minutes, because two checks wait for the 30-second and 1-minute delete timers.
 Without the two keys, the test skips.
 
+## Take screenshots of responses
+
+`scripts/screenshot.py` saves a picture of how a command's response looks in Discord.
+It uses the same test bot and `.env` keys, and it needs Python 3 and Chrome.
+
+```
+python scripts/screenshot.py whois "8ball will it work" --open
+```
+
+1. The test bot runs each command in `smoke-managed`. Leave out the prefix, and quote a command that has arguments.
+2. `DiscordSmokeIT` saves the first response to each command as JSON in `target/screenshots/`.
+3. `MessageScreenshot` draws each JSON file with `discord-message.html` in headless Chrome and saves a PNG next to it.
+
+| Option     | Effect                                                                                                         |
+|------------|----------------------------------------------------------------------------------------------------------------|
+| `--open`   | Show all pictures in the browser, grouped by command                                                           |
+| `--redraw` | Draw every saved message again without starting the bot, for example after a change to `discord-message.html` |
+
+If Chrome isn't in its usual location, set the environment variable `CHROME_PATH` to its executable.
+
+> [!WARNING]
+> The bot runs each command for real and skips the permission checks, so `nickname` changes its nickname in the test server.
+> The script refuses `bug` and `suggestion`, because they open GitHub issues.
+
+The picture is a lookalike of Discord's dark theme, not a capture of Discord:
+
+- Text uses Discord's font only if gg sans is installed on your machine. Otherwise it can wrap at a different word.
+- It shows the first response message only, 3 seconds after the bot sent it.
+- Polls, stickers and components other than buttons show a red "Not drawn" box.
+- Commands that need a replied-to message or an attachment don't work, because the test posts only text.
+
 ## Troubleshooting
 
 | Error                                                 | Cause                                                                             | Fix                                                    |

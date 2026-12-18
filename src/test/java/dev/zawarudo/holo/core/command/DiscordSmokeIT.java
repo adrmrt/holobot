@@ -2,6 +2,7 @@ package dev.zawarudo.holo.core.command;
 
 import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
 import com.sun.net.httpserver.HttpServer;
+import dev.zawarudo.holo.commands.CommandMetadata;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.BotConfig;
 import dev.zawarudo.holo.core.Holo;
@@ -17,20 +18,25 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.MessageReference;
+import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.requests.Route;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
+import net.dv8tion.jda.api.utils.data.DataObject;
+import net.dv8tion.jda.internal.requests.RestActionImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
@@ -39,12 +45,19 @@ import javax.sound.sampled.AudioSystem;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.URLConnection;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +71,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -81,6 +95,7 @@ class DiscordSmokeIT {
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
     private static final Recorder RECORDER = new Recorder();
     private static final Set<Long> SENT_BY_TEST = ConcurrentHashMap.newKeySet();
+    private static final Pattern UPLOAD = Pattern.compile("https://(?:cdn|media)\\.discordapp\\.(?:com|net)/attachments/[^\"]+");
 
     private static Holo holo;
     private static Guild guild;
@@ -333,6 +348,47 @@ class DiscordSmokeIT {
         assertEquals("Error", title(nextResponse(managed)));
     }
 
+    /** Not a check: saves the responses to the given commands, one per line, for {@code scripts/screenshot.py} to draw. */
+    @Test
+    @EnabledIfEnvironmentVariable(named = "SCREENSHOT_COMMANDS", matches = "(?s).+")
+    void screenshot() {
+        assertAll(System.getenv("SCREENSHOT_COMMANDS").lines().map(line -> () -> assertDoesNotThrow(() -> saveResponse(line), line)));
+    }
+
+    private static void saveResponse(@NotNull String line) throws Exception {
+        String[] words = line.strip().split("\\s+");
+        CommandMetadata command = holo.getCommandManager().getCommand(words[0]);
+        if (command == null) {
+            fail("Unknown command");
+        }
+        if (Set.of("bug", "suggestion").contains(command.getName())) {
+            fail("Refused, because it would open a real GitHub issue");
+        }
+
+        RECORDER.queue(managed.getIdLong()).clear();
+        invoke(managed, words[0], Arrays.copyOfRange(words, 1, words.length));
+        Message response = nextResponse(managed);
+        // Time for the bot to edit its response, as ping does, and for Discord to add the image sizes
+        Thread.sleep(3000);
+
+        Path dir = Files.createDirectories(Path.of("target", "screenshots"));
+        String name = line.strip().replaceAll("[^\\w-]+", "_");
+        DataObject json = rawMessage(response).put("_names", names()).put("_prefix", prefix).put("_command", line.strip());
+        Files.writeString(dir.resolve(name + ".json"), UPLOAD.matcher(json.toString()).replaceAll(upload -> download(upload.group())));
+    }
+
+    /** Returns the file as a data URI, because Discord deletes uploaded files together with the test channel. */
+    private static String download(@NotNull String url) {
+        try {
+            URLConnection connection = URI.create(url).toURL().openConnection();
+            try (InputStream in = connection.getInputStream()) {
+                return "data:" + connection.getContentType() + ";base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not save an uploaded file", e);
+        }
+    }
+
     private static void awaitCommandsRegistered() throws InterruptedException {
         // The bot registers its commands in onReady, which may still run when awaitReady returns
         await(() -> "The bot did not register its commands", () -> holo.getCommandManager() != null);
@@ -446,6 +502,26 @@ class DiscordSmokeIT {
                 return message;
             }
         }
+    }
+
+    /** Returns the message as Discord's API sends it, because JDA's {@link Message} can't be turned back into JSON. */
+    private static DataObject rawMessage(@NotNull Message message) {
+        Route.CompiledRoute route = Route.Messages.GET_MESSAGE.compile(message.getChannelId(), message.getId());
+        return new RestActionImpl<DataObject>(message.getJDA(), route, (response, _) -> response.getObject()).complete();
+    }
+
+    /** Returns what Discord shows for the IDs in a message and leaves out of its JSON. */
+    private static DataObject names() {
+        DataObject users = DataObject.empty();
+        guild.getMembers().forEach(member -> users.put(member.getId(), DataObject.empty()
+            .put("name", member.getEffectiveName())
+            .put("avatar", member.getEffectiveAvatarUrl())
+            .put("color", member.getColorRaw() == Role.DEFAULT_COLOR_RAW ? null : String.format("#%06x", member.getColorRaw() & 0xFFFFFF))));
+        DataObject channels = DataObject.empty();
+        guild.getChannels().forEach(channel -> channels.put(channel.getId(), channel.getName()));
+        DataObject roles = DataObject.empty();
+        guild.getRoles().forEach(role -> roles.put(role.getId(), role.getName()));
+        return DataObject.empty().put("users", users).put("channels", channels).put("roles", roles);
     }
 
     private static boolean deletedWithin(@NotNull Message message, @NotNull Duration timeout) throws Exception {
