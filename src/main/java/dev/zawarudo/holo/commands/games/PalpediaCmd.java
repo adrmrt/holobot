@@ -61,25 +61,29 @@ public class PalpediaCmd implements CommandMetadata, ExecutableCommand {
             return;
         }
 
-        String elements = pal.elements().stream()
+        String elements = pal.elements().isEmpty() ? "None" : pal.elements().stream()
             .map(element -> element.getEmoji() + " " + element.getDisplayName())
             .collect(Collectors.joining("\n"));
         String work = pal.workSuitability().isEmpty() ? "None" : pal.workSuitability().stream()
             .map(w -> w.label() + " Lv " + w.level())
-            .collect(Collectors.joining("\n"));
+            .collect(Collectors.joining(", "));
         Pal.Stats stats = pal.stats();
         Pal.PartnerSkill partnerSkill = pal.partnerSkill();
+        // The dataset puts the names of other partner skills between pipes, such as |Queen Bee Command|
+        String skillText = String.join("\n", partnerSkill.descriptionSections()).replace("|", "");
 
         EmbedBuilder builder = new EmbedBuilder()
             .setTitle(pal.displayName() + " | #" + pal.paldeckNumber(), pal.pageUrl())
             .setThumbnail(pal.imageUrl())
             .addField("Element", elements, true)
-            .addField("Work Suitability", work, true)
-            .addField("Stats", "HP " + stats.hp() + "\nAttack " + stats.shotAttack() + "\nDefense " + stats.defense(), true)
             .addField("Size", pal.size(), true)
-            .setColor(pal.elements().getFirst().getColor());
+            .addField("Stats", "HP " + stats.hp() + "\nAttack " + stats.shotAttack() + "\nDefense " + stats.defense(), true)
+            .addField("Work Suitability", work, false);
+        if (!pal.elements().isEmpty()) {
+            builder.setColor(pal.elements().getFirst().getColor());
+        }
         entry.ifPresent(text -> builder.addField("Paldeck Entry", text, false));
-        builder.addField("Partner Skill: " + partnerSkill.title(), String.join("\n", partnerSkill.descriptionSections()), false);
+        builder.addField("Partner Skill: " + partnerSkill.title(), skillText, false);
         ctx.reply().embed(builder);
     }
 }
