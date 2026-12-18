@@ -6,6 +6,7 @@ import dev.zawarudo.holo.commands.anime.MangaSearchCmd;
 import dev.zawarudo.holo.commands.fun.*;
 import dev.zawarudo.holo.commands.games.AkinatorCmd;
 import dev.zawarudo.holo.commands.games.MinecraftCmd;
+import dev.zawarudo.holo.commands.games.PalpediaCmd;
 import dev.zawarudo.holo.commands.general.*;
 import dev.zawarudo.holo.commands.image.*;
 import dev.zawarudo.holo.commands.owner.*;
@@ -81,6 +82,7 @@ public class CommandManager extends ListenerAdapter {
         // Game Cmds
         addCommand(new AkinatorCmd(waiter, akinatorSessionManager));
         addCommand(new MinecraftCmd(minecraftServerDao));
+        addCommand(new PalpediaCmd());
 
         // Image Cmds
         addCommand(new ActionCmd());
