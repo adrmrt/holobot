@@ -1,18 +1,24 @@
 package dev.zawarudo.holo.core.command;
 
+import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
+import com.sun.net.httpserver.HttpServer;
 import dev.zawarudo.holo.core.Bootstrap;
 import dev.zawarudo.holo.core.BotConfig;
 import dev.zawarudo.holo.core.Holo;
 import dev.zawarudo.holo.database.Database;
 import dev.zawarudo.holo.database.FlywayMigrator;
+import dev.zawarudo.holo.modules.music.GuildMusicManager;
+import dev.zawarudo.holo.modules.music.PlayerManager;
 import io.github.cdimascio.dotenv.Dotenv;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.audio.hooks.ConnectionStatus;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.MessageReference;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
@@ -26,6 +32,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.sound.sampled.AudioFileFormat;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -35,9 +52,12 @@ import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -50,7 +70,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * The bot posts each command itself and the test runs it directly, because {@code CommandListener} ignores bot authors.
  * This leaves out prefix parsing and the permission checks in {@code CommandListener}.
  *
- * <p>The test creates two temporary channels and deletes them afterward.
+ * <p>The music checks play tones from a local web server in a temporary voice channel.
+ * They show that the bot sends audio to Discord, not that a listener hears it.
+ *
+ * <p>The test deletes the temporary channels it creates.
  * See {@code docs/smoke-test.md} for the test bot's setup, its permissions and the run command.
  */
 class DiscordSmokeIT {
@@ -66,6 +89,9 @@ class DiscordSmokeIT {
     private static TextChannel managed;
     /** The bot may not delete messages here, so responses reply to the invoke. */
     private static TextChannel unmanaged;
+    /** The bot plays music here. Created by the first music check. */
+    private static VoiceChannel voice;
+    private static HttpServer toneServer;
 
     @BeforeAll
     static void start() throws Exception {
@@ -120,12 +146,18 @@ class DiscordSmokeIT {
     static void stop() {
         if (managed != null) managed.delete().complete();
         if (unmanaged != null) unmanaged.delete().complete();
+        if (voice != null) {
+            guild.getAudioManager().closeAudioConnection();
+            voice.delete().complete();
+        }
+        if (toneServer != null) toneServer.stop(0);
         if (holo != null) holo.close();
         Bootstrap.holo = null;
     }
 
     @BeforeEach
-    void forgetEarlierResponses() {
+    void reset() {
+        music().stop();
         RECORDER.queue(managed.getIdLong()).clear();
         RECORDER.queue(unmanaged.getIdLong()).clear();
     }
@@ -226,13 +258,161 @@ class DiscordSmokeIT {
         assertEquals("Error", response.getEmbeds().getFirst().getTitle());
     }
 
+    // A track's position only advances while JDA pulls its frames for an open voice connection
+    @Test
+    void musicPlaysAtNormalSpeedInVoiceChannel() throws Exception {
+        joinVoice();
+        String url = toneUrl(60, "speed");
+        play(url);
+
+        await(() -> "No audio was sent", () -> position(url) >= 1000);
+        long startPosition = position(url);
+        long startTime = System.nanoTime();
+        await(() -> "Audio stopped at " + position(url) + " ms", () -> position(url) >= startPosition + 5000);
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime);
+        assertTrue(elapsed > 4000 && elapsed < 6500, "5 s of audio took " + elapsed + " ms");
+        assertEquals(ConnectionStatus.CONNECTED, guild.getAudioManager().getConnectionStatus());
+
+        invoke(managed, "now");
+        MessageEmbed now = nextResponse(managed).getEmbeds().getFirst();
+        assertTrue(now.getFields().stream().anyMatch(f -> f.getValue().contains(url)), "now does not link the current track");
+    }
+
+    @Test
+    void musicQueueCommandsChangeTheQueue() throws Exception {
+        joinVoice();
+        String first = toneUrl(60, "first");
+        String second = toneUrl(60, "second");
+        String third = toneUrl(60, "third");
+        play(first);
+        play(second);
+        play(third);
+        assertEquals(List.of(second, third), queued());
+
+        invoke(managed, "queue");
+        String listed = nextResponse(managed).getEmbeds().getFirst().getDescription();
+        assertTrue(listed.contains("#02") && !listed.contains("#03"), "queue does not list two tracks: " + listed);
+
+        invoke(managed, "clone");
+        assertEquals("Cloned track", title(nextResponse(managed)));
+        assertEquals(List.of(first, second, third), queued());
+
+        invoke(managed, "shuffle");
+        assertEquals("Shuffled Queue", title(nextResponse(managed)));
+        assertEquals(List.of(first, second, third), queued().stream().sorted().toList());
+
+        String next = queued().getFirst();
+        invoke(managed, "skip");
+        assertEquals("Skipped Track", title(nextResponse(managed)));
+        await(() -> "The track after the skipped one did not play", () -> position(next) >= 1000);
+        assertEquals(2, queued().size());
+
+        invoke(managed, "clear");
+        assertEquals("Queue Cleared", title(nextResponse(managed)));
+        assertEquals(List.of(), queued());
+    }
+
+    @Test
+    void musicStartsNextTrackAndStops() throws Exception {
+        joinVoice();
+        String ending = toneUrl(2, "ending");
+        String next = toneUrl(60, "next");
+        play(ending);
+        play(next);
+        await(() -> "The next track did not start when the first one ended", () -> position(next) >= 1000);
+
+        invoke(managed, "queue", "history");
+        String[] history = nextResponse(managed).getEmbeds().getFirst().getDescription().split("\n");
+        assertTrue(history[0].contains(next) && history[1].contains(ending), "history is not newest first");
+
+        invoke(managed, "stop");
+        assertEquals("Success", title(nextResponse(managed)));
+        assertNull(music().audioPlayer.getPlayingTrack(), "stop left a track playing");
+
+        invoke(managed, "skip");
+        assertEquals("Error", title(nextResponse(managed)));
+    }
+
     private static void awaitCommandsRegistered() throws InterruptedException {
         // The bot registers its commands in onReady, which may still run when awaitReady returns
+        await(() -> "The bot did not register its commands", () -> holo.getCommandManager() != null);
+    }
+
+    private static void await(@NotNull Supplier<String> failure, @NotNull BooleanSupplier condition) throws InterruptedException {
         long deadline = System.nanoTime() + TIMEOUT.toNanos();
-        while (holo.getCommandManager() == null) {
-            assertTrue(System.nanoTime() < deadline, "The bot did not register its commands");
-            Thread.sleep(200);
+        while (!condition.getAsBoolean()) {
+            assertTrue(System.nanoTime() < deadline, failure);
+            Thread.sleep(50);
         }
+    }
+
+    /** Connects the bot first, because {@code play} only accepts an invoker in a voice channel, and here the bot is the invoker. */
+    private static void joinVoice() throws Exception {
+        if (voice == null) {
+            toneServer = startToneServer();
+            voice = guild.createVoiceChannel("smoke-voice").complete();
+            assertTrue(guild.getSelfMember().hasPermission(voice, Permission.VOICE_CONNECT, Permission.VOICE_SPEAK),
+                "The test bot needs Connect and Speak");
+            guild.getAudioManager().openAudioConnection(voice);
+        }
+        await(() -> "No voice connection: " + guild.getAudioManager().getConnectionStatus(),
+            () -> guild.getAudioManager().getConnectionStatus() == ConnectionStatus.CONNECTED
+                && guild.getSelfMember().getVoiceState().inAudioChannel());
+    }
+
+    private static void play(@NotNull String url) throws Exception {
+        invoke(managed, "play", url);
+        MessageEmbed response = nextResponse(managed).getEmbeds().getFirst();
+        assertEquals("Added to the queue", response.getTitle(), response.getDescription());
+    }
+
+    private static GuildMusicManager music() {
+        return PlayerManager.getInstance().getMusicManager(guild);
+    }
+
+    /** Returns how many milliseconds of the track have played, or -1 if it isn't the current track. */
+    private static long position(@NotNull String url) {
+        AudioTrack current = music().audioPlayer.getPlayingTrack();
+        return current != null && current.getInfo().uri.equals(url) ? current.getPosition() : -1;
+    }
+
+    private static List<String> queued() {
+        return music().scheduler.queue.stream().map(track -> track.getInfo().uri).toList();
+    }
+
+    private static String toneUrl(int seconds, @NotNull String name) {
+        // UrlValidator in play accepts the loopback address, but not "localhost"
+        return "http://127.0.0.1:" + toneServer.getAddress().getPort() + "/" + seconds + "/" + name + ".wav";
+    }
+
+    /** Serves a tone at {@code /<seconds>/<name>.wav}, so playback doesn't depend on a third-party source. */
+    private static HttpServer startToneServer() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        // A playing track keeps its request open, which would block the default single thread
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                byte[] wav = tone(Integer.parseInt(exchange.getRequestURI().getPath().split("/")[1]));
+                exchange.sendResponseHeaders(200, wav.length);
+                exchange.getResponseBody().write(wav);
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    /** Returns a quiet 440 Hz tone as a WAV file. */
+    private static byte[] tone(int seconds) throws IOException {
+        int rate = 48_000;
+        int samples = seconds * rate;
+        ByteBuffer pcm = ByteBuffer.allocate(samples * Short.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < samples; i++) {
+            pcm.putShort((short) (Math.sin(2 * Math.PI * 440 * i / rate) * 3000));
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        AudioFormat format = new AudioFormat(rate, 16, 1, true, false);
+        AudioSystem.write(new AudioInputStream(new ByteArrayInputStream(pcm.array()), format, samples), AudioFileFormat.Type.WAVE, out);
+        return out.toByteArray();
     }
 
     private static Message send(@NotNull MessageCreateAction action) {
@@ -286,6 +466,10 @@ class DiscordSmokeIT {
     private static @Nullable String footer(@NotNull Message message) {
         MessageEmbed.Footer footer = message.getEmbeds().getFirst().getFooter();
         return footer == null ? null : footer.getText();
+    }
+
+    private static @Nullable String title(@NotNull Message message) {
+        return message.getEmbeds().getFirst().getTitle();
     }
 
     private static String invokedBy() {

@@ -5,7 +5,6 @@ import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.player.DefaultAudioPlayerManager;
 import com.sedmelluq.discord.lavaplayer.source.AudioSourceManagers;
 import dev.lavalink.youtube.YoutubeAudioSourceManager;
-import dev.lavalink.youtube.clients.Android;
 import dev.lavalink.youtube.clients.AndroidVr;
 import dev.lavalink.youtube.clients.Ios;
 import dev.lavalink.youtube.clients.Web;
@@ -27,9 +26,9 @@ public class PlayerManager {
     public PlayerManager() {
         musicManagers = new HashMap<>();
         audioPlayerManager = new DefaultAudioPlayerManager();
-        // ANDROID and IOS first: as of 2026-09 the default clients (ANDROID_VR, WEB, WEB_EMBEDDED) fail playback
+        // IOS first: as of 2026-12 it is the only client that plays reliably, the others fail for most videos.
         audioPlayerManager.registerSourceManager(new YoutubeAudioSourceManager(true,
-                new Android(), new Ios(), new AndroidVr(), new Web(), new WebEmbedded()));
+                new Ios(), new AndroidVr(), new Web(), new WebEmbedded()));
         AudioSourceManagers.registerRemoteSources(audioPlayerManager);
         AudioSourceManagers.registerLocalSource(audioPlayerManager);
     }
