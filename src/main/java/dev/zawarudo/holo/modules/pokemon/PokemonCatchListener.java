@@ -8,6 +8,8 @@ import net.dv8tion.jda.api.components.textinput.TextInput;
 import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
+import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
@@ -19,7 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 
 /**
- * Handles the Catch button on spawn messages and the guess form it opens. Every answer except a
+ * Handles the Catch button on spawn messages, the guess form it opens, and deleted spawn messages. Every answer except a
  * successful catch is only visible to the guesser, so others can't learn from wrong guesses.
  * Blacklisted users are ignored, like for commands.
  */
@@ -53,7 +55,7 @@ public class PokemonCatchListener extends ListenerAdapter {
         Optional<WildPokemon> current = spawnManager.getWild(event.getChannelIdLong())
             .filter(pokemon -> pokemon.messageId() == event.getMessageIdLong());
         if (current.isEmpty()) {
-            reply(event, "This Pokémon is no longer here.");
+            reply(event, goneText(event.getChannelIdLong(), event.getMessageIdLong()));
             return;
         }
         if (spawnManager.guessesLeft(current.get(), event.getUser().getIdLong()) <= 0) {
@@ -88,15 +90,37 @@ public class PokemonCatchListener extends ListenerAdapter {
 
         GuessResult result = spawnManager.guess(event.getChannelIdLong(), messageId, event.getUser().getIdLong(), guess);
         switch (result) {
-            case GuessResult.Gone _ -> reply(event, "This Pokémon is no longer here.");
+            case GuessResult.Gone _ -> reply(event, goneText(event.getChannelIdLong(), messageId));
             case GuessResult.NoGuessesLeft _ -> reply(event, "You're out of guesses for this Pokémon.");
             case GuessResult.Wrong(int left) -> reply(event, wrongGuessText(guess, left));
             case GuessResult.Caught(WildPokemon caught) -> {
                 event.deferEdit().queue();
                 String catcher = event.getMember() != null ? event.getMember().getEffectiveName() : event.getUser().getName();
-                io.execute(() -> spawnManager.completeCatch(caught, event.getUser(), catcher));
+                io.execute(() -> {
+                    if (!spawnManager.completeCatch(caught, event.getUser(), catcher)) {
+                        event.getHook().sendMessage("Something went wrong while saving your catch, so it didn't count. Please try again.")
+                            .setEphemeral(true).queue();
+                    }
+                });
             }
         }
+    }
+
+    @Override
+    public void onMessageDelete(@NotNull MessageDeleteEvent event) {
+        spawnManager.onMessageDeleted(event.getChannel().getIdLong(), event.getMessageIdLong());
+    }
+
+    @Override
+    public void onMessageBulkDelete(@NotNull MessageBulkDeleteEvent event) {
+        long channelId = event.getChannel().getIdLong();
+        event.getMessageIds().forEach(id -> spawnManager.onMessageDeleted(channelId, Long.parseLong(id)));
+    }
+
+    private String goneText(long channelId, long messageId) {
+        return spawnManager.isRestoring(channelId, messageId)
+            ? "I just restarted and I'm still loading this Pokémon. Please try again in a minute."
+            : "This Pokémon is no longer here.";
     }
 
     private static String wrongGuessText(String guess, int guessesLeft) {

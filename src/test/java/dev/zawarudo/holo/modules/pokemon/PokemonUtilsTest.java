@@ -2,6 +2,10 @@ package dev.zawarudo.holo.modules.pokemon;
 
 import org.junit.jupiter.api.Test;
 
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -61,6 +65,16 @@ class PokemonUtilsTest {
     void wrongGuessDoesNotMatch() {
         assertFalse(matches("raichu", "Pikachu", "Pikachu"));
         assertFalse(matches("", "Pikachu"));
+    }
+
+    @Test
+    void stalledDownloadFails() throws Exception {
+        // Accepts the connection and never answers
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            String url = "http://127.0.0.1:" + server.getLocalPort() + "/6.png";
+            assertTimeoutPreemptively(Duration.ofSeconds(10),
+                () -> assertThrows(SocketTimeoutException.class, () -> PokemonUtils.downloadImage(url, 200)));
+        }
     }
 
     @Test

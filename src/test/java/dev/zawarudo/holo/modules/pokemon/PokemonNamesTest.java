@@ -1,9 +1,11 @@
 package dev.zawarudo.holo.modules.pokemon;
 
 import dev.zawarudo.holo.utils.Formatter;
+import dev.zawarudo.holo.utils.exceptions.NotFoundException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Converting between PokeAPI species slugs and English names, for the names with special characters.
@@ -29,8 +31,9 @@ class PokemonNamesTest {
     }
 
     @Test
-    void typedNamesEscapeToSlugs() {
+    void typedNamesEscapeToSlugs() throws Exception {
         assertEquals("type-null", PokeApiClient.escape("Type: Null"));
+        assertEquals("type-null", PokeApiClient.escape("type:null"));
         assertEquals("flabebe", PokeApiClient.escape("Flabébé"));
         assertEquals("farfetchd", PokeApiClient.escape("Farfetch’d"));
         assertEquals("farfetchd", PokeApiClient.escape("farfetch'd"));
@@ -42,5 +45,12 @@ class PokemonNamesTest {
         assertEquals("ho-oh", PokeApiClient.escape("Ho-Oh"));
         assertEquals("tapu-koko", PokeApiClient.escape("tapu koko"));
         assertEquals("porygon2", PokeApiClient.escape("Porygon2"));
+    }
+
+    @Test
+    void namesWithoutLatinLettersAreNotFound() {
+        assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemonSpecies("ピカチュウ"));
+        assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemon("?!"));
+        assertThrows(IllegalArgumentException.class, () -> PokeApiClient.getType(""));
     }
 }

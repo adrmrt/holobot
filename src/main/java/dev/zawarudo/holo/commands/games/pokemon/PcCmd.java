@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -53,7 +54,12 @@ public class PcCmd implements CommandMetadata, ExecutableCommand {
 
     @Override
     public void execute(@NotNull CommandContext ctx) {
-        User owner = userResolver.resolveUser(ctx).orElse(ctx.user());
+        Optional<User> resolved = userResolver.resolveUser(ctx);
+        if (resolved.isEmpty()) {
+            ctx.reply().errorEmbed("I couldn't find the given user! Please make sure you provided the correct user id or mentioned them!");
+            return;
+        }
+        User owner = resolved.get();
 
         List<CollectionEntry> entries;
         try {

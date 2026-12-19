@@ -12,8 +12,7 @@ import dev.zawarudo.holo.core.command.ExecutableCommand;
 import dev.zawarudo.holo.core.command.ResponseLifetime;
 import dev.zawarudo.holo.utils.exceptions.*;
 import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.entities.channel.ChannelType;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,13 +58,12 @@ public class SpawnCmd implements CommandMetadata, ExecutableCommand {
     }
 
     private void add(CommandContext ctx) throws SQLException {
-        if (ctx.channel().getType() != ChannelType.TEXT) {
-            ctx.reply().errorEmbed("Pokémon can only spawn in regular text channels.");
+        if (!(ctx.channel() instanceof StandardGuildMessageChannel channel)) {
+            ctx.reply().errorEmbed("Pokémon can only spawn in regular text and announcement channels.");
             return;
         }
-        TextChannel channel = ctx.channel().asTextChannel();
         if (!PokemonSpawnManager.canSpawnIn(channel)) {
-            ctx.reply().errorEmbed("I need the View Channel, Send Messages, Embed Links and Attach Files permissions in this channel.");
+            ctx.reply().errorEmbed("I need the View Channel, Read Message History, Send Messages, Embed Links and Attach Files permissions in this channel.");
             return;
         }
         boolean added = pokemonSpawnManager.addChannel(channel);
@@ -107,7 +105,9 @@ public class SpawnCmd implements CommandMetadata, ExecutableCommand {
                 // Species lookup, so names like "deoxys" resolve to their default form
                 pokemon = PokeApiClient.getPokemonSpecies(search).getPokemon();
             }
-            pokemonSpawnManager.forceSpawn(channelId, pokemon);
+            if (!pokemonSpawnManager.forceSpawn(channelId, pokemon)) {
+                ctx.reply().errorEmbed("I couldn't spawn the Pokémon. Another one may be spawning right now, or I'm missing permissions here. Please try again in a moment.");
+            }
         } catch (APIException _) {
             sendOwnerError(ctx, "PokéAPI error right now. Try again later.");
         } catch (NotFoundException | InvalidIdException _) {

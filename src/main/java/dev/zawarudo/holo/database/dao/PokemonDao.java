@@ -84,13 +84,26 @@ public final class PokemonDao {
         }
     }
 
-    /** Marks the spawn channel as empty, keeping it registered. */
-    public void clearSpawn(long channelId) throws SQLException {
-        executeForChannel("pokemon/clear-spawn", channelId);
+    /** Marks the spawn channel as empty, keeping it registered. Does nothing if another spawn message is saved by now. */
+    public void clearSpawn(long channelId, long messageId) throws SQLException {
+        String stmt = sql.getStatement("pokemon/clear-spawn");
+        try (Connection conn = Database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(stmt)) {
+
+            ps.setLong(1, channelId);
+            ps.setLong(2, messageId);
+            ps.executeUpdate();
+        }
     }
 
     public void deleteSpawn(long channelId) throws SQLException {
-        executeForChannel("pokemon/delete-spawn", channelId);
+        String stmt = sql.getStatement("pokemon/delete-spawn");
+        try (Connection conn = Database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(stmt)) {
+
+            ps.setLong(1, channelId);
+            ps.executeUpdate();
+        }
     }
 
     public void insertCatch(long userId, long guildId, int speciesId, String name, boolean shiny, int points, long caughtAt) throws SQLException {
@@ -194,16 +207,6 @@ public final class PokemonDao {
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt("total") : 0;
             }
-        }
-    }
-
-    private void executeForChannel(String statement, long channelId) throws SQLException {
-        String stmt = sql.getStatement(statement);
-        try (Connection conn = Database.getConnection();
-             PreparedStatement ps = conn.prepareStatement(stmt)) {
-
-            ps.setLong(1, channelId);
-            ps.executeUpdate();
         }
     }
 }

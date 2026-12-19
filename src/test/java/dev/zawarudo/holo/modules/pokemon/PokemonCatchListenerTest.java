@@ -7,10 +7,14 @@ import dev.zawarudo.holo.database.dao.BlacklistedDao;
 import net.dv8tion.jda.api.components.Component;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
+import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
+import net.dv8tion.jda.api.interactions.InteractionHook;
 import net.dv8tion.jda.api.interactions.components.buttons.ButtonInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalInteraction;
 import net.dv8tion.jda.api.interactions.modals.ModalMapping;
 import net.dv8tion.jda.api.modals.Modal;
+import net.dv8tion.jda.api.requests.restaction.WebhookMessageCreateAction;
 import net.dv8tion.jda.api.requests.restaction.interactions.MessageEditCallbackAction;
 import net.dv8tion.jda.api.requests.restaction.interactions.ModalCallbackAction;
 import net.dv8tion.jda.api.requests.restaction.interactions.ReplyCallbackAction;
@@ -128,6 +132,47 @@ class PokemonCatchListenerTest {
     }
 
     @Test
+    void unsavedCatchIsAnsweredPrivately() throws Exception {
+        long spawn = f.wild().messageId();
+        listener.onButtonInteraction(press("pokemon:catch", spawn, ASH));
+        f.breakTable("INSERT", "PokemonCatches");
+
+        listener.onModalInteraction(submit(openedModal, "Charizard", ASH));
+
+        assertEquals(List.of(new Reply("Something went wrong while saving your catch, so it didn't count. Please try again.", true)), replies);
+        assertFalse(f.discord.message(spawn).edited);
+    }
+
+    @Test
+    void pokemonThatIsStillRestoredIsAnsweredPrivately() throws Exception {
+        long spawn = f.wild().messageId();
+        listener.onButtonInteraction(press("pokemon:catch", spawn, ASH));
+        SpawnFixture restarted = new SpawnFixture(dir);
+        restarted.pokeApiDown = true;
+        restarted.discord.messages.addAll(f.discord.messages);
+        restarted.start();
+        listener = new PokemonCatchListener(restarted.manager, blacklist, MoreExecutors.newDirectExecutorService());
+
+        listener.onButtonInteraction(press("pokemon:catch", spawn, ASH));
+        listener.onModalInteraction(submit(openedModal, "Charizard", ASH));
+
+        Reply loading = new Reply("I just restarted and I'm still loading this Pokémon. Please try again in a minute.", true);
+        assertEquals(List.of(loading, loading), replies);
+    }
+
+    @Test
+    void deletedSpawnMessageFreesTheChannel() throws Exception {
+        long spawn = f.wild().messageId();
+        listener.onMessageDelete(new MessageDeleteEvent(f.discord.jda, 0, spawn, f.channel));
+        assertTrue(f.manager.getWild(CHANNEL_ID).isEmpty());
+
+        f.sweep();
+        spawn = f.wild().messageId();
+        listener.onMessageBulkDelete(new MessageBulkDeleteEvent(f.discord.jda, 0, f.channel, List.of("1", String.valueOf(spawn))));
+        assertTrue(f.manager.getWild(CHANNEL_ID).isEmpty());
+    }
+
+    @Test
     void disabledModuleRepliesPrivately() {
         long spawn = f.wild().messageId();
         listener.onButtonInteraction(press("pokemon:catch", spawn, ASH));
@@ -210,9 +255,21 @@ class PokemonCatchListenerTest {
             "getUser", _ -> FakeDiscord.user(userId, "Ash"),
             "getValues", _ -> List.of(new ModalMapping(null, DataObject.empty(), input)),
             "deferReply", _ -> replyAction(),
-            "deferEdit", _ -> fake(MessageEditCallbackAction.class, Map.of("queue", _ -> editDeferred = true))
+            "deferEdit", _ -> fake(MessageEditCallbackAction.class, Map.of("queue", _ -> editDeferred = true)),
+            "getHook", _ -> fake(InteractionHook.class, Map.of("sendMessage", a -> followUp((String) a[0])))
         ));
         return new ModalInteractionEvent(f.discord.jda, 0, interaction);
+    }
+
+    private WebhookMessageCreateAction<?> followUp(String text) {
+        boolean[] ephemeral = new boolean[1];
+        return fake(WebhookMessageCreateAction.class, Map.of(
+            "setEphemeral", a -> {
+                ephemeral[0] = (boolean) a[0];
+                return SELF;
+            },
+            "queue", _ -> replies.add(new Reply(text, ephemeral[0]))
+        ));
     }
 
     private ReplyCallbackAction replyAction() {

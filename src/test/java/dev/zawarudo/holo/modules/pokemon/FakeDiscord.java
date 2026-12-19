@@ -1,6 +1,7 @@
 package dev.zawarudo.holo.modules.pokemon;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
@@ -8,8 +9,13 @@ import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.SelfMember;
 import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.entities.channel.concrete.NewsChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
+import net.dv8tion.jda.api.entities.channel.unions.GuildMessageChannelUnion;
+import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.Response;
 import net.dv8tion.jda.api.requests.RestAction;
@@ -23,6 +29,8 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +38,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * An in-memory Discord for the Pokemon tests: one guild whose text channels keep the messages the
@@ -68,33 +77,69 @@ final class FakeDiscord {
     final JDA jda;
     /** Every message sent, oldest first. */
     final List<FakeMessage> messages = new ArrayList<>();
-    /** Whether the bot has the permissions it asks for. */
-    boolean hasPermissions = true;
+    /** The permissions the bot lacks in every channel. */
+    final Set<Permission> missing = EnumSet.noneOf(Permission.class);
+    /** Whether Discord fails to look up messages. */
+    boolean down;
 
-    private final Map<Long, TextChannel> channels = new HashMap<>();
+    private final Map<Long, StandardGuildMessageChannel> channels = new HashMap<>();
     private long nextMessageId = 1000;
 
     FakeDiscord(long guildId) {
         this.guildId = guildId;
-        SelfMember selfMember = fake(SelfMember.class, Map.of("hasPermission", _ -> hasPermissions));
+        SelfMember selfMember = fake(SelfMember.class, Map.of(
+            "hasPermission", a -> Collections.disjoint(missing, List.of((Permission[]) a[1]))));
         this.guild = fake(Guild.class, Map.of("getIdLong", _ -> guildId, "getSelfMember", _ -> selfMember));
         this.jda = fake(JDA.class, Map.of(
-            "getTextChannelById", a -> channels.get(toLong(a[0])),
-            "getGuildById", a -> toLong(a[0]) == guildId ? guild : null
+            "getChannelById", a -> {
+                StandardGuildMessageChannel channel = channels.get(toLong(a[1]));
+                return ((Class<?>) a[0]).isInstance(channel) ? channel : null;
+            },
+            "getGuildById", a -> toLong(a[0]) == guildId ? guild : null,
+            "getUserById", _ -> null
         ));
     }
 
     TextChannel addChannel(long channelId) {
-        TextChannel channel = fake(TextChannel.class, Map.of(
+        return addChannel(TextChannel.class, channelId);
+    }
+
+    /** Replaces the channel with one of the other type and the same id, like JDA does. */
+    NewsChannel changeToAnnouncementChannel(long channelId) {
+        return addChannel(NewsChannel.class, channelId);
+    }
+
+    /** Like in JDA, the channel is also the union types, and calls without the needed permission throw right away. */
+    private <T extends StandardGuildMessageChannel> T addChannel(Class<T> type, long channelId) {
+        T channel = fake(type, Map.of(
             "getIdLong", _ -> channelId,
             "getGuild", _ -> guild,
-            "sendFiles", _ -> createAction(channelId),
-            "editMessageById", a -> action(MessageEditAction.class, () -> edit(toLong(a[0]), (MessageEditData) a[1])),
-            "deleteMessageById", a -> action(AuditableRestAction.class, () -> find(toLong(a[0])).deleted = true),
-            "retrieveMessageById", a -> action(RestAction.class, () -> asMessage(find(toLong(a[0]))))
-        ));
+            "getJDA", _ -> jda,
+            "sendFiles", _ -> {
+                require(Permission.MESSAGE_SEND);
+                return createAction(channelId);
+            },
+            "editMessageById", a -> {
+                require(Permission.MESSAGE_SEND);
+                return action(MessageEditAction.class, () -> edit(toLong(a[0]), (MessageEditData) a[1]));
+            },
+            "deleteMessageById", a -> {
+                require(Permission.VIEW_CHANNEL);
+                return action(AuditableRestAction.class, () -> find(toLong(a[0])).deleted = true);
+            },
+            "retrieveMessageById", a -> {
+                require(Permission.MESSAGE_HISTORY);
+                return action(RestAction.class, () -> asMessage(find(toLong(a[0]))));
+            }
+        ), MessageChannelUnion.class, GuildMessageChannelUnion.class);
         channels.put(channelId, channel);
         return channel;
+    }
+
+    private void require(Permission permission) {
+        if (missing.contains(permission)) {
+            throw new InsufficientPermissionException(guild, permission);
+        }
     }
 
     void deleteChannel(long channelId) {
@@ -129,7 +174,7 @@ final class FakeDiscord {
      * run their normal code; other methods return the proxy itself where it fits (fluent setters),
      * otherwise null, 0 or false.
      */
-    static <T> T fake(Class<T> type, Map<String, Answer> answers) {
+    static <T> T fake(Class<T> type, Map<String, Answer> answers, Class<?>... otherTypes) {
         InvocationHandler handler = (self, method, args) -> {
             Object[] a = args == null ? new Object[0] : args;
             Answer answer = answers.get(method.getName());
@@ -153,7 +198,8 @@ final class FakeDiscord {
                 }
             };
         };
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, handler));
+        Class<?>[] types = Stream.concat(Stream.of(type), Stream.of(otherTypes)).toArray(Class<?>[]::new);
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), types, handler));
     }
 
     private MessageCreateAction createAction(long channelId) {
@@ -200,6 +246,9 @@ final class FakeDiscord {
 
     /** Returns the message, failing like Discord does if it doesn't exist (anymore). */
     private FakeMessage find(long messageId) {
+        if (down) {
+            throw ErrorResponseException.create(ErrorResponse.SERVER_ERROR, new Response(new IllegalStateException("Server Error"), Set.of()));
+        }
         return messages.stream()
             .filter(m -> m.id == messageId && !m.deleted)
             .findFirst()

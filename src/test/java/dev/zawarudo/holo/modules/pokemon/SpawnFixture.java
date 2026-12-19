@@ -12,13 +12,17 @@ import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.WildPokemon;
 import dev.zawarudo.holo.modules.pokemon.model.Pokemon;
 import dev.zawarudo.holo.modules.pokemon.model.PokemonSpecies;
+import dev.zawarudo.holo.utils.exceptions.APIException;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import org.junit.jupiter.api.function.Executable;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -26,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A {@link PokemonSpawnManager} wired to a fresh database, a {@link FakeDiscord} and a few fixed
@@ -78,6 +83,11 @@ final class SpawnFixture {
     /** Runs while a spawn is being prepared, before its message is sent. */
     Executable duringSpawn = () -> {
     };
+    /** Runs while a saved Pokemon is being restored, before PokeAPI answers. */
+    Executable duringRestore = () -> {
+    };
+    boolean pokeApiDown;
+    boolean imageHostDown;
 
     private Runnable sweep;
 
@@ -103,7 +113,11 @@ final class SpawnFixture {
             }
 
             @Override
-            Pokemon fetchPokemon(int id) {
+            Pokemon fetchPokemon(int id) throws APIException {
+                assertDoesNotThrow(duringRestore);
+                if (pokeApiDown) {
+                    throw new APIException("PokeAPI is down");
+                }
                 return byId(id).pokemon();
             }
 
@@ -118,8 +132,11 @@ final class SpawnFixture {
             }
 
             @Override
-            BufferedImage drawSilhouette(Pokemon pokemon) {
+            BufferedImage drawSilhouette(Pokemon pokemon) throws IOException {
                 assertDoesNotThrow(duringSpawn);
+                if (imageHostDown) {
+                    throw new IOException("The image host is down");
+                }
                 return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
             }
 
@@ -145,6 +162,21 @@ final class SpawnFixture {
         sweep.run();
     }
 
+    /** Makes every INSERT, UPDATE or DELETE on the table fail until {@link #repairTable()}, as if the database was locked. */
+    void breakTable(String operation, String table) throws SQLException {
+        execute("CREATE TRIGGER broken BEFORE " + operation + " ON " + table + " BEGIN SELECT RAISE(ABORT, 'broken by the test'); END");
+    }
+
+    void repairTable() throws SQLException {
+        execute("DROP TRIGGER broken");
+    }
+
+    private static void execute(String statement) throws SQLException {
+        try (Connection conn = Database.getConnection(); Statement st = conn.createStatement()) {
+            st.execute(statement);
+        }
+    }
+
     /** Saves a Pokemon as if it had spawned before a restart. Returns its spawn message id. */
     long savedBeforeRestart(TestPokemon pokemon, boolean shiny, long spawnedAt) throws SQLException {
         long messageId = discord.postEarlier(CHANNEL_ID).id;
@@ -164,7 +196,7 @@ final class SpawnFixture {
     /** Guesses right and completes the catch, like the catch listener does. */
     void catchAs(long userId, String userName, String guess) {
         GuessResult.Caught caught = assertInstanceOf(GuessResult.Caught.class, guess(userId, guess));
-        manager.completeCatch(caught.pokemon(), FakeDiscord.user(userId, userName), userName);
+        assertTrue(manager.completeCatch(caught.pokemon(), FakeDiscord.user(userId, userName), userName));
     }
 
     FakeMessage lastMessage() {

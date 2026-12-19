@@ -103,7 +103,10 @@ class PokemonDaoTest {
         assertEquals(List.of(waiting), dao.findAllSpawns(), "adding the channel again keeps its Pokemon");
         assertTrue(waiting.hasPokemon());
 
-        dao.clearSpawn(CHANNEL);
+        dao.clearSpawn(CHANNEL, 998);
+        assertEquals(List.of(waiting), dao.findAllSpawns(), "an older spawn message doesn't clear it");
+
+        dao.clearSpawn(CHANNEL, 999);
         assertEquals(List.of(empty), dao.findAllSpawns());
 
         dao.deleteSpawn(CHANNEL);

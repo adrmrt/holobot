@@ -9,6 +9,7 @@ import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.NoGuess
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.Wrong;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.WildPokemon;
 import dev.zawarudo.holo.modules.pokemon.SpawnFixture.TestPokemon;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.*;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
@@ -317,14 +319,14 @@ class PokemonSpawnManagerTest {
 
     @Test
     void channelWithoutPermissionsGetsPokemonOnceFixed() throws Exception {
-        f.discord.hasPermissions = false;
+        f.discord.missing.add(Permission.MESSAGE_SEND);
         f.start();
         f.manager.addChannel(f.channel);
         f.sweep();
 
         assertTrue(f.discord.messages.isEmpty());
 
-        f.discord.hasPermissions = true;
+        f.discord.missing.clear();
         f.sweep();
 
         assertEquals(1, f.discord.messages.size());
@@ -353,6 +355,238 @@ class PokemonSpawnManagerTest {
         assertTrue(f.discord.message(old).deleted);
         assertEquals("Mewtwo", f.wild().name());
         assertEquals(MEWTWO.id(), f.savedSpawn().pokemonId());
+    }
+
+    @Test
+    void failedForcedSpawnKeepsWaitingPokemon() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long old = f.wild().messageId();
+
+        f.imageHostDown = true;
+        assertFalse(f.manager.forceSpawn(CHANNEL_ID, MEWTWO.pokemon()));
+
+        assertFalse(f.discord.message(old).deleted);
+        f.catchAs(ASH, "Ash", "Charizard");
+    }
+
+    @Test
+    void forcedSpawnDuringAnotherSpawnReportsFailure() throws Exception {
+        f.start();
+        f.duringSpawn = () -> assertFalse(f.manager.forceSpawn(CHANNEL_ID, MEWTWO.pokemon()));
+
+        f.manager.addChannel(f.channel);
+
+        assertEquals("Charizard", f.wild().name());
+    }
+
+    @Test
+    void pokemonCaughtWhileItIsReplacedCounts() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        f.duringSpawn = () -> {
+            f.duringSpawn = () -> {
+            };
+            f.catchAs(ASH, "Ash", "Charizard");
+        };
+
+        assertTrue(f.manager.forceSpawn(CHANNEL_ID, MEWTWO.pokemon()));
+
+        assertEquals(1, f.dao.findPoints(GUILD_ID, ASH));
+        assertEquals("Mewtwo", f.wild().name());
+        assertEquals(f.wild().messageId(), f.savedSpawn().messageId(), "the catch didn't clear the new Pokemon");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PokeAPI down", "Discord down", "missing permission"})
+    void failedRestoreIsTriedAgain(String reason) throws Exception {
+        long spawn = f.savedBeforeRestart(MEWTWO, true, minutesAgo(60));
+        switch (reason) {
+            case "PokeAPI down" -> f.pokeApiDown = true;
+            case "Discord down" -> f.discord.down = true;
+            default -> f.discord.missing.add(Permission.MESSAGE_HISTORY);
+        }
+        f.start();
+        f.sweep();
+
+        assertTrue(f.manager.isRestoring(CHANNEL_ID, spawn));
+        assertEquals(spawn, f.savedSpawn().messageId(), "not overwritten by a new Pokemon");
+        assertEquals(1, f.discord.messages.size());
+
+        f.discord.missing.clear();
+        f.discord.down = false;
+        f.pokeApiDown = false;
+        f.sweep();
+
+        assertFalse(f.manager.isRestoring(CHANNEL_ID, spawn));
+        f.catchAs(ASH, "Ash", "Mewtwo");
+        assertEquals(50, f.dao.findPoints(GUILD_ID, ASH));
+    }
+
+    @Test
+    void spawnChannelIsKnownWhileItsPokemonIsRestored() throws Exception {
+        long spawn = f.savedBeforeRestart(MEWTWO, false, minutesAgo(60));
+        f.duringRestore = () -> {
+            assertTrue(f.manager.isRestoring(CHANNEL_ID, spawn));
+            assertFalse(f.manager.addChannel(f.channel), "already a spawn channel");
+        };
+
+        f.start();
+
+        assertEquals(spawn, f.wild().messageId());
+        assertEquals(spawn, f.savedSpawn().messageId());
+        assertEquals(1, f.discord.messages.size());
+    }
+
+    @Test
+    void channelRemovedDuringRestoreGetsNoPokemon() throws Exception {
+        long spawn = f.savedBeforeRestart(MEWTWO, false, minutesAgo(60));
+        f.duringRestore = () -> assertTrue(f.manager.removeChannel(CHANNEL_ID));
+
+        f.start();
+
+        assertTrue(f.discord.message(spawn).deleted);
+        assertTrue(f.manager.getWild(CHANNEL_ID).isEmpty());
+        assertTrue(f.dao.findAllSpawns().isEmpty());
+    }
+
+    @Test
+    void forcedSpawnReplacesPokemonThatIsNotRestored() throws Exception {
+        long spawn = f.savedBeforeRestart(CHARIZARD, false, minutesAgo(60));
+        f.pokeApiDown = true;
+        f.start();
+
+        assertTrue(f.manager.forceSpawn(CHANNEL_ID, MEWTWO.pokemon()));
+
+        assertTrue(f.discord.message(spawn).deleted);
+        assertFalse(f.manager.isRestoring(CHANNEL_ID, spawn));
+        assertEquals("Mewtwo", f.wild().name());
+    }
+
+    @Test
+    void deletedSpawnMessageIsReplacedOnSweep() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+
+        f.manager.onMessageDeleted(CHANNEL_ID, spawn + 1);
+        assertEquals(spawn, f.wild().messageId(), "other messages don't matter");
+        f.discord.message(spawn).deleted = true;
+        f.manager.onMessageDeleted(CHANNEL_ID, spawn);
+        f.sweep();
+
+        assertNotEquals(spawn, f.wild().messageId());
+    }
+
+    @Test
+    void unsavedCatchCanBeRepeated() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+        f.breakTable("INSERT", "PokemonCatches");
+        Caught caught = assertInstanceOf(Caught.class, f.guess(ASH, "Charizard"));
+
+        assertFalse(f.manager.completeCatch(caught.pokemon(), FakeDiscord.user(ASH, "Ash"), "Ash"));
+
+        assertFalse(f.discord.message(spawn).edited, "no points shown");
+        assertEquals(spawn, f.savedSpawn().messageId());
+        f.repairTable();
+        f.catchAs(MISTY, "Misty", "Charizard");
+        assertEquals(1, f.dao.findPoints(GUILD_ID, MISTY));
+    }
+
+    @Test
+    void unsavedCatchIsDroppedIfAnotherPokemonSpawned() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+        Caught caught = assertInstanceOf(Caught.class, f.guess(ASH, "Charizard"));
+        f.sweep();
+        long next = f.wild().messageId();
+        f.breakTable("INSERT", "PokemonCatches");
+
+        assertFalse(f.manager.completeCatch(caught.pokemon(), FakeDiscord.user(ASH, "Ash"), "Ash"));
+
+        assertTrue(f.discord.message(spawn).deleted);
+        assertEquals(next, f.wild().messageId());
+    }
+
+    @Test
+    void catchCountsEvenIfTheSavedSpawnCantBeCleared() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        f.breakTable("UPDATE", "PokemonSpawns");
+
+        f.catchAs(ASH, "Ash", "Charizard");
+
+        assertEquals(1, f.dao.findPoints(GUILD_ID, ASH));
+    }
+
+    @Test
+    void failedRemovalCanBeRepeated() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+        f.breakTable("DELETE", "PokemonSpawns");
+
+        assertThrows(SQLException.class, () -> f.manager.removeChannel(CHANNEL_ID));
+        assertEquals(spawn, f.wild().messageId());
+        f.repairTable();
+
+        assertTrue(f.manager.removeChannel(CHANNEL_ID));
+        assertTrue(f.discord.message(spawn).deleted);
+        assertTrue(f.dao.findAllSpawns().isEmpty());
+    }
+
+    @Test
+    void pokemonDoesNotFleeWithoutPermissions() throws Exception {
+        long spawn = f.savedBeforeRestart(CHARIZARD, false, minutesAgo(7 * 60));
+        f.start();
+        f.discord.missing.add(Permission.MESSAGE_SEND);
+
+        f.sweep();
+        assertEquals(spawn, f.wild().messageId());
+
+        f.discord.missing.clear();
+        f.sweep();
+        assertEquals("The wild Charizard fled!", f.discord.message(spawn).embed.getTitle());
+    }
+
+    @Test
+    void catchWithoutPermissionsDeletesSpawnMessage() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+        f.discord.missing.add(Permission.MESSAGE_SEND);
+
+        f.catchAs(ASH, "Ash", "Charizard");
+
+        assertTrue(f.discord.message(spawn).deleted);
+        assertEquals(1, f.dao.findPoints(GUILD_ID, ASH));
+    }
+
+    @Test
+    void inaccessibleChannelCanBeRemoved() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        f.discord.missing.add(Permission.VIEW_CHANNEL);
+
+        assertTrue(f.manager.removeChannel(CHANNEL_ID));
+    }
+
+    @Test
+    void changedToAnnouncementChannelKeepsPokemon() throws Exception {
+        f.start();
+        f.manager.addChannel(f.channel);
+        long spawn = f.wild().messageId();
+
+        f.discord.changeToAnnouncementChannel(CHANNEL_ID);
+        f.sweep();
+
+        assertEquals(spawn, f.wild().messageId());
+        f.catchAs(ASH, "Ash", "Charizard");
+        assertTrue(f.discord.message(spawn).edited);
+        assertNotEquals(spawn, f.wild().messageId(), "next Pokemon spawned");
     }
 
     private static long minutesAgo(long minutes) {

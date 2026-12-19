@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.URLConnection;
 import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Locale;
@@ -19,6 +20,8 @@ import java.util.Set;
  * Utility class for Pokemon-related functionality.
  */
 public final class PokemonUtils {
+
+    private static final int DOWNLOAD_TIMEOUT_MILLIS = 15_000;
 
     private PokemonUtils() {
     }
@@ -67,8 +70,21 @@ public final class PokemonUtils {
 
     private static BufferedImage getBlackPokemon(Pokemon pokemon) throws IOException {
         String spriteUrl = pokemon.getSprites().getOther().getArtwork().getFrontDefault();
-        BufferedImage spriteImage = ImageIO.read(URI.create(spriteUrl).toURL());
-        return ImageOperations.turnBlack(spriteImage);
+        return ImageOperations.turnBlack(downloadImage(spriteUrl, DOWNLOAD_TIMEOUT_MILLIS));
+    }
+
+    /** Downloads an image. Fails if the server sends nothing for the given time, which {@link ImageIO#read(java.net.URL)} never does. */
+    static BufferedImage downloadImage(String url, int timeoutMillis) throws IOException {
+        URLConnection connection = URI.create(url).toURL().openConnection();
+        connection.setConnectTimeout(timeoutMillis);
+        connection.setReadTimeout(timeoutMillis);
+        try (InputStream in = connection.getInputStream()) {
+            BufferedImage image = ImageIO.read(in);
+            if (image == null) {
+                throw new IOException("Not an image: " + url);
+            }
+            return image;
+        }
     }
 
     private static BufferedImage getBackgroundImage() throws IOException {

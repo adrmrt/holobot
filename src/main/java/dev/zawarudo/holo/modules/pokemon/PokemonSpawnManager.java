@@ -4,6 +4,7 @@ import dev.zawarudo.holo.commands.CommandModule;
 import dev.zawarudo.holo.core.GuildConfigManager;
 import dev.zawarudo.holo.core.misc.EmbedColor;
 import dev.zawarudo.holo.database.dao.PokemonDao;
+import dev.zawarudo.holo.database.dao.PokemonDao.SpawnRow;
 import dev.zawarudo.holo.modules.pokemon.model.Pokemon;
 import dev.zawarudo.holo.modules.pokemon.model.PokemonSpecies;
 import dev.zawarudo.holo.utils.ImageOperations;
@@ -18,8 +19,9 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.User;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.utils.FileUpload;
 import net.dv8tion.jda.api.utils.messages.MessageEditBuilder;
 import org.jetbrains.annotations.NotNull;
@@ -105,8 +107,10 @@ public class PokemonSpawnManager {
     private final Map<Long, Long> channels = new ConcurrentHashMap<>();
     /** Spawn channel ids mapped to the wild Pokemon waiting there. */
     private final Map<Long, WildPokemon> wild = new ConcurrentHashMap<>();
-    /** Channels with a spawn in progress, so the sweep and a catch can't spawn twice. */
-    private final Set<Long> spawning = ConcurrentHashMap.newKeySet();
+    /** Spawn channel ids mapped to a Pokemon saved before the restart that isn't in {@link #wild} yet. */
+    private final Map<Long, SpawnRow> unrestored = new ConcurrentHashMap<>();
+    /** Channels with a spawn or restore in progress, so the sweep and a catch can't spawn twice. */
+    private final Set<Long> busy = ConcurrentHashMap.newKeySet();
 
     public PokemonSpawnManager(PokemonDao dao, GuildConfigManager guildConfigManager, JDA jda,
                                ScheduledExecutorService scheduler, ExecutorService io) {
@@ -118,10 +122,12 @@ public class PokemonSpawnManager {
     }
 
     /**
-     * Restores the spawn channels and their waiting Pokemon, then starts the periodic sweep. Call once at startup.
+     * Loads the spawn channels, restores their waiting Pokemon in the background, and starts the periodic sweep.
+     * Call once at startup.
      */
     public void start() {
-        io.execute(this::restoreAll);
+        loadChannels();
+        io.execute(() -> unrestored.keySet().forEach(this::restore));
         scheduler.scheduleWithFixedDelay(this::safeSweep, SWEEP_INTERVAL_SECONDS, SWEEP_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -130,13 +136,13 @@ public class PokemonSpawnManager {
      *
      * @return {@code false} if the channel was already a spawn channel.
      */
-    public boolean addChannel(@NotNull TextChannel channel) throws SQLException {
+    public boolean addChannel(@NotNull StandardGuildMessageChannel channel) throws SQLException {
         long channelId = channel.getIdLong();
         dao.insertSpawn(channelId, channel.getGuild().getIdLong());
         if (channels.putIfAbsent(channelId, channel.getGuild().getIdLong()) != null) {
             return false;
         }
-        spawn(channelId, null);
+        spawn(channelId, null, false);
         return true;
     }
 
@@ -146,13 +152,19 @@ public class PokemonSpawnManager {
      * @return {@code false} if the channel wasn't a spawn channel.
      */
     public boolean removeChannel(long channelId) throws SQLException {
-        if (channels.remove(channelId) == null) {
+        if (!channels.containsKey(channelId)) {
             return false;
         }
+        // First, so that a failed delete can be tried again
         dao.deleteSpawn(channelId);
+        channels.remove(channelId);
+        SpawnRow saved = unrestored.remove(channelId);
+        if (saved != null) {
+            deleteMessage(channelId, saved.messageId());
+        }
         WildPokemon old = wild.remove(channelId);
         if (old != null) {
-            deleteMessage(old);
+            deleteMessage(channelId, old.messageId());
         }
         return true;
     }
@@ -173,21 +185,30 @@ public class PokemonSpawnManager {
         return guildConfigManager.getOrCreate(guild).isModuleEnabled(CommandModule.ModuleId.POKEMON);
     }
 
-    /** Whether the bot may post spawn messages, an embed with an image, in the channel. */
-    public static boolean canSpawnIn(@NotNull TextChannel channel) {
-        return channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL,
+    /** Whether the bot may post spawn messages, an embed with an image, in the channel and find them after a restart. */
+    public static boolean canSpawnIn(@NotNull StandardGuildMessageChannel channel) {
+        return channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL, Permission.MESSAGE_HISTORY,
             Permission.MESSAGE_SEND, Permission.MESSAGE_EMBED_LINKS, Permission.MESSAGE_ATTACH_FILES);
     }
 
     /**
      * Replaces the waiting Pokemon in a spawn channel with the given one, or a random one if {@code null}.
+     *
+     * @return {@code false} if that failed. The waiting Pokemon then stays.
      */
-    public void forceSpawn(long channelId, @Nullable Pokemon pokemon) {
-        WildPokemon old = wild.remove(channelId);
-        if (old != null) {
-            deleteMessage(old);
-        }
-        spawn(channelId, pokemon);
+    public boolean forceSpawn(long channelId, @Nullable Pokemon pokemon) {
+        return spawn(channelId, pokemon, true);
+    }
+
+    /** Frees the channel for the next sweep if the deleted message was its spawn message. */
+    public void onMessageDeleted(long channelId, long messageId) {
+        wild.computeIfPresent(channelId, (_, pokemon) -> pokemon.messageId() == messageId ? null : pokemon);
+    }
+
+    /** Whether the Pokemon of this spawn message was saved before a restart and can't be caught again yet. */
+    public boolean isRestoring(long channelId, long messageId) {
+        SpawnRow saved = unrestored.get(channelId);
+        return saved != null && saved.messageId() == messageId;
     }
 
     public Optional<WildPokemon> getWild(long channelId) {
@@ -224,17 +245,25 @@ public class PokemonSpawnManager {
     /**
      * Saves the catch, reveals the Pokemon in its spawn message, and spawns the next one. Blocks on
      * the database and PokeAPI, so call it off the event thread.
+     *
+     * @return {@code false} if the catch couldn't be saved. The Pokemon can then be caught again.
      */
-    public void completeCatch(@NotNull WildPokemon caught, @NotNull User catcher, @NotNull String catcherName) {
+    public boolean completeCatch(@NotNull WildPokemon caught, @NotNull User catcher, @NotNull String catcherName) {
         int points = caught.points();
-        long total = points;
         try {
-            dao.clearSpawn(caught.channelId());
             dao.insertCatch(catcher.getIdLong(), caught.guildId(), caught.species().getPokedexId(), caught.name(),
                 caught.shiny(), points, System.currentTimeMillis());
-            total = dao.findPoints(caught.guildId(), catcher.getIdLong());
         } catch (SQLException e) {
             LOGGER.error("Failed to save the catch of {} by user id={}", caught.name(), catcher.getIdLong(), e);
+            giveBack(caught);
+            return false;
+        }
+        clearSavedSpawn(caught);
+        String total = "";
+        try {
+            total = String.format(" (server total: %d)", dao.findPoints(caught.guildId(), catcher.getIdLong()));
+        } catch (SQLException e) {
+            LOGGER.error("Failed to load the points of user id={}", catcher.getIdLong(), e);
         }
 
         EmbedBuilder builder = revealEmbed(caught, caught.shiny() ? "✨ Shiny %s caught! ✨" : "The wild %s has been caught!");
@@ -248,48 +277,69 @@ public class PokemonSpawnManager {
             description.append("This was a shiny Pokémon!");
         }
         builder.setDescription(description.toString().strip());
-        builder.setFooter(String.format("Caught by %s • +%d %s (server total: %d)", catcherName, points,
+        builder.setFooter(String.format("Caught by %s • +%d %s%s", catcherName, points,
             points == 1 ? "point" : "points", total), catcher.getEffectiveAvatarUrl());
         reveal(caught, builder);
-        spawn(caught.channelId(), null);
+        spawn(caught.channelId(), null, false);
+        return true;
+    }
+
+    private void giveBack(WildPokemon pokemon) {
+        if (wild.putIfAbsent(pokemon.channelId(), pokemon) != null) {
+            // Another one has spawned in the meantime
+            deleteMessage(pokemon.channelId(), pokemon.messageId());
+        } else {
+            dropIfChannelRemoved(pokemon);
+        }
     }
 
     private void flee(WildPokemon fled) {
+        StandardGuildMessageChannel channel = findChannel(fled.channelId());
+        // Without permissions the Pokemon stays, because its message can't be edited
+        if (channel == null || !canSpawnIn(channel)) {
+            return;
+        }
         // Caught or replaced in the meantime
         if (!wild.remove(fled.channelId(), fled)) {
             return;
         }
-        try {
-            dao.clearSpawn(fled.channelId());
-        } catch (SQLException e) {
-            LOGGER.error("Failed to clear the spawn in channel id={}", fled.channelId(), e);
-        }
+        clearSavedSpawn(fled);
         reveal(fled, revealEmbed(fled, fled.shiny() ? "✨ The shiny %s fled... ✨" : "The wild %s fled!"));
-        spawn(fled.channelId(), null);
+        spawn(fled.channelId(), null, false);
+    }
+
+    private void clearSavedSpawn(WildPokemon pokemon) {
+        try {
+            dao.clearSpawn(pokemon.channelId(), pokemon.messageId());
+        } catch (SQLException e) {
+            LOGGER.error("Failed to clear the spawn in channel id={}", pokemon.channelId(), e);
+        }
     }
 
     /**
-     * Spawns a Pokemon in the channel: the given one, or a random one if {@code null}. Skipped if
-     * the channel is no longer a spawn channel; a random spawn is also skipped if a Pokemon is
-     * already waiting there.
+     * Spawns a Pokemon in the channel: the given one, or a random one if {@code null}. Skipped if the
+     * channel is no longer a spawn channel, or if a Pokemon is already waiting there and {@code replace}
+     * is {@code false}. A replaced Pokemon stays until the new one is there.
+     *
+     * @return whether the Pokemon spawned
      */
-    private void spawn(long channelId, @Nullable Pokemon forced) {
-        if (!spawning.add(channelId)) {
-            return;
+    private boolean spawn(long channelId, @Nullable Pokemon forced, boolean replace) {
+        if (!busy.add(channelId)) {
+            return false;
         }
         try {
-            if (!channels.containsKey(channelId) || (forced == null && wild.containsKey(channelId))) {
-                return;
+            boolean occupied = wild.containsKey(channelId) || unrestored.containsKey(channelId);
+            if (!channels.containsKey(channelId) || (occupied && !replace)) {
+                return false;
             }
-            TextChannel channel = jda.getTextChannelById(channelId);
+            StandardGuildMessageChannel channel = findChannel(channelId);
             if (channel == null) {
                 LOGGER.warn("Pokémon spawn channel id={} is not accessible; skipping spawn.", channelId);
-                return;
+                return false;
             }
-            // ponytail: warns on every sweep until the permissions are fixed; tell the guild if that gets noisy
             if (!canSpawnIn(channel)) {
                 LOGGER.warn("Missing permissions to spawn a Pokémon in channel id={}; skipping spawn.", channelId);
-                return;
+                return false;
             }
 
             PokemonSpecies species = forced != null ? speciesOf(forced) : randomSpecies();
@@ -310,20 +360,43 @@ public class PokemonSpawnManager {
 
             long now = System.currentTimeMillis();
             WildPokemon spawned = new WildPokemon(channelId, channel.getGuild().getIdLong(), msg.getIdLong(), pokemon, species, shiny, now);
-            wild.put(channelId, spawned);
-            // Removed while this spawn was in progress, so removeChannel may have missed it
-            if (!channels.containsKey(channelId)) {
-                if (wild.remove(channelId, spawned)) {
-                    deleteMessage(spawned);
-                }
-                return;
+            // Saved before it can be caught, so a catch always clears the saved spawn after this
+            try {
+                dao.updateSpawn(channelId, pokemon.getPokedexId(), shiny, msg.getIdLong(), now);
+            } catch (SQLException e) {
+                LOGGER.error("Failed to save the spawn in channel id={}; it will be lost on a restart.", channelId, e);
             }
-            dao.updateSpawn(channelId, pokemon.getPokedexId(), shiny, msg.getIdLong(), now);
-        } catch (APIException | NotFoundException | IOException | SQLException | ErrorResponseException e) {
+            SpawnRow saved = unrestored.remove(channelId);
+            if (saved != null) {
+                deleteMessage(channelId, saved.messageId());
+            }
+            WildPokemon old = wild.put(channelId, spawned);
+            if (old != null) {
+                deleteMessage(channelId, old.messageId());
+            }
+            return !dropIfChannelRemoved(spawned);
+        } catch (Exception e) {
             LOGGER.error("Failed to spawn a Pokémon in channel id={}", channelId, e);
+            return false;
         } finally {
-            spawning.remove(channelId);
+            busy.remove(channelId);
         }
+    }
+
+    /** Removes the Pokemon again if its channel was removed before the Pokemon was in {@link #wild}. */
+    private boolean dropIfChannelRemoved(WildPokemon pokemon) {
+        if (channels.containsKey(pokemon.channelId())) {
+            return false;
+        }
+        if (wild.remove(pokemon.channelId(), pokemon)) {
+            deleteMessage(pokemon.channelId(), pokemon.messageId());
+        }
+        return true;
+    }
+
+    /** Returns the text or announcement channel, since a spawn channel can be changed from one to the other. */
+    private @Nullable StandardGuildMessageChannel findChannel(long channelId) {
+        return jda.getChannelById(StandardGuildMessageChannel.class, channelId);
     }
 
     private PokemonSpecies randomSpecies() throws APIException {
@@ -372,8 +445,13 @@ public class PokemonSpawnManager {
 
     /** Replaces the silhouette and Catch button with the reveal, then deletes the message after a while. */
     private void reveal(WildPokemon pokemon, EmbedBuilder builder) {
-        TextChannel channel = jda.getTextChannelById(pokemon.channelId());
+        StandardGuildMessageChannel channel = findChannel(pokemon.channelId());
         if (channel == null) {
+            return;
+        }
+        if (!canSpawnIn(channel)) {
+            // The bot lost a permission it needs to edit the message, but it may always delete its own
+            deleteMessage(pokemon.channelId(), pokemon.messageId());
             return;
         }
         channel.editMessageById(pokemon.messageId(), new MessageEditBuilder()
@@ -388,47 +466,68 @@ public class PokemonSpawnManager {
             );
     }
 
-    private void deleteMessage(WildPokemon pokemon) {
-        TextChannel channel = jda.getTextChannelById(pokemon.channelId());
-        if (channel != null) {
-            channel.deleteMessageById(pokemon.messageId()).queue(null, _ -> {
+    private void deleteMessage(long channelId, long messageId) {
+        StandardGuildMessageChannel channel = findChannel(channelId);
+        if (channel != null && channel.getGuild().getSelfMember().hasPermission(channel, Permission.VIEW_CHANNEL)) {
+            channel.deleteMessageById(messageId).queue(null, _ -> {
             });
         }
     }
 
-    private void restoreAll() {
-        List<PokemonDao.SpawnRow> rows;
+    private void loadChannels() {
         try {
-            rows = dao.findAllSpawns();
+            for (SpawnRow row : dao.findAllSpawns()) {
+                if (row.hasPokemon()) {
+                    unrestored.put(row.channelId(), row);
+                }
+                channels.put(row.channelId(), row.guildId());
+            }
         } catch (SQLException e) {
             LOGGER.error("Failed to load the Pokémon spawn channels", e);
-            return;
-        }
-        for (PokemonDao.SpawnRow row : rows) {
-            try {
-                restore(row);
-            } catch (Exception e) {
-                LOGGER.error("Failed to restore the Pokémon in channel id={}", row.channelId(), e);
-            }
-            // Registered only now, so the sweep can't spawn over a Pokemon that is still being restored
-            channels.put(row.channelId(), row.guildId());
         }
     }
 
-    private void restore(PokemonDao.SpawnRow row) throws APIException, NotFoundException, InvalidIdException {
-        TextChannel channel = jda.getTextChannelById(row.channelId());
-        if (channel == null || !row.hasPokemon()) {
+    /** Makes the Pokemon saved for the channel catchable again. If that fails, the next sweep tries again. */
+    private void restore(long channelId) {
+        if (!busy.add(channelId)) {
             return;
         }
         try {
-            channel.retrieveMessageById(row.messageId()).complete();
-        } catch (ErrorResponseException _) {
-            // The spawn message was deleted while the bot was offline; the sweep spawns a new one
-            return;
+            SpawnRow row = unrestored.get(channelId);
+            StandardGuildMessageChannel channel = findChannel(channelId);
+            if (row == null || channel == null) {
+                return;
+            }
+            if (!messageExists(channel, row.messageId())) {
+                // Deleted while the bot was offline; the sweep spawns a new one
+                unrestored.remove(channelId, row);
+                return;
+            }
+            Pokemon pokemon = fetchPokemon(row.pokemonId());
+            WildPokemon restored = new WildPokemon(channelId, row.guildId(), row.messageId(), pokemon,
+                speciesOf(pokemon), row.shiny(), row.spawnedAt());
+            wild.put(channelId, restored);
+            if (!unrestored.remove(channelId, row)) {
+                // The channel was removed in the meantime, and its spawn message with it
+                wild.remove(channelId, restored);
+            }
+        } catch (Exception e) {
+            LOGGER.error("Failed to restore the Pokémon in channel id={}; trying again in the next sweep.", channelId, e);
+        } finally {
+            busy.remove(channelId);
         }
-        Pokemon pokemon = fetchPokemon(row.pokemonId());
-        wild.put(row.channelId(), new WildPokemon(row.channelId(), row.guildId(), row.messageId(), pokemon,
-            speciesOf(pokemon), row.shiny(), row.spawnedAt()));
+    }
+
+    private static boolean messageExists(StandardGuildMessageChannel channel, long messageId) {
+        try {
+            channel.retrieveMessageById(messageId).complete();
+            return true;
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() == ErrorResponse.UNKNOWN_MESSAGE) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     private void safeSweep() {
@@ -446,14 +545,18 @@ public class PokemonSpawnManager {
             if (guild == null || !isEnabled(guild)) {
                 return;
             }
-            if (jda.getTextChannelById(channelId) == null) {
+            if (findChannel(channelId) == null) {
                 // The guild is loaded but the channel isn't, so the channel was deleted
                 io.execute(() -> removeDeleted(channelId));
                 return;
             }
+            if (unrestored.containsKey(channelId)) {
+                io.execute(() -> restore(channelId));
+                return;
+            }
             WildPokemon current = wild.get(channelId);
             if (current == null) {
-                io.execute(() -> spawn(channelId, null));
+                io.execute(() -> spawn(channelId, null, false));
             } else if (now - current.spawnedAt() >= FLEE_AFTER.toMillis()) {
                 io.execute(() -> flee(current));
             }
