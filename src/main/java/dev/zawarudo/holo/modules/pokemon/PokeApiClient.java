@@ -1,6 +1,7 @@
 package dev.zawarudo.holo.modules.pokemon;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.zawarudo.holo.modules.pokemon.model.EvolutionChain;
 import dev.zawarudo.holo.modules.pokemon.model.Pokemon;
@@ -10,6 +11,7 @@ import dev.zawarudo.holo.modules.RandomOrgClient;
 import dev.zawarudo.holo.utils.HoloHttp;
 import dev.zawarudo.holo.utils.exceptions.*;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -48,19 +50,39 @@ public final class PokeApiClient {
     }
 
     /**
-     * Returns a {@link PokemonSpecies} object from a given Pokemon species name.
+     * Returns a {@link PokemonSpecies} object from a given Pokemon species name. Spaces and hyphens
+     * don't have to be right, so "mrmime" and "porygon 2" work too.
      *
      * @param name The name of the desired Pokemon species.
      * @return A {@link PokemonSpecies} object
      */
     public static PokemonSpecies getPokemonSpecies(String name) throws NotFoundException, APIException {
-        String url = BASE_URL + "pokemon-species/" + escape(name) + "/";
         try {
-            JsonObject obj = fetchJsonOrThrow(url);
+            String slug = escape(PokemonUtils.shortenGender(name));
+            JsonObject obj;
+            try {
+                obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + slug + "/");
+            } catch (NotFoundException _) {
+                obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + findSpeciesSlug(slug) + "/");
+            }
             return GSON.fromJson(obj, PokemonSpecies.class);
         } catch (NotFoundException | InvalidRequestException _) {
             throw new NotFoundException("Invalid Pokémon species: " + name);
         }
+    }
+
+    /**
+     * Finds the species slug that differs from the given one only in its hyphens, e.g. mrmime -> mr-mime.
+     */
+    private static String findSpeciesSlug(String slug) throws NotFoundException, APIException, InvalidRequestException {
+        JsonObject list = fetchJsonOrThrow(BASE_URL + "pokemon-species?limit=10000");
+        for (JsonElement species : list.getAsJsonArray("results")) {
+            String candidate = species.getAsJsonObject().get("name").getAsString();
+            if (candidate.replace("-", "").equals(slug.replace("-", ""))) {
+                return candidate;
+            }
+        }
+        throw new NotFoundException("No species slug like: " + slug);
     }
 
     /**
@@ -86,9 +108,8 @@ public final class PokeApiClient {
      * @return A {@link Pokemon} object
      */
     public static Pokemon getPokemon(String name) throws NotFoundException, APIException {
-        String url = BASE_URL + "pokemon/" + escape(name) + "/";
         try {
-            JsonObject obj = fetchJsonOrThrow(url);
+            JsonObject obj = fetchJsonOrThrow(BASE_URL + "pokemon/" + escape(name) + "/");
             return GSON.fromJson(obj, Pokemon.class);
         } catch (NotFoundException | InvalidRequestException e) {
             throw new NotFoundException("Invalid Pokémon name: " + name, e);
@@ -112,9 +133,8 @@ public final class PokeApiClient {
      * Fetches all the information regarding the given type name.
      */
     public static PokemonType getType(String name) throws IllegalArgumentException, APIException {
-        String url = String.format("%s/type/%s/", BASE_URL, escape(name));
         try {
-            JsonObject obj = fetchJsonOrThrow(url);
+            JsonObject obj = fetchJsonOrThrow(String.format("%s/type/%s/", BASE_URL, escape(name)));
             return GSON.fromJson(obj, PokemonType.class);
         } catch (NotFoundException | InvalidRequestException _) {
             throw new IllegalArgumentException("Invalid Pokémon type name: " + name);
@@ -209,17 +229,22 @@ public final class PokeApiClient {
     }
 
     /**
-     * Replaces weird characters.
+     * Turns a Pokemon name as users type it into a PokeAPI slug, e.g. "Type: Null" -> type-null.
+     * Accents and punctuation are dropped, and the female and male signs become f and m.
+     *
+     * @throws NotFoundException if nothing is left, as with Japanese names. PokeAPI answers an empty slug with a list.
      */
-    private static String escape(String name) {
-        return name.toLowerCase(Locale.UK).replace(" ", "-")
-            .replace(".", "")
-            .replace(":", "-")
-            .replace("'", "")
-            .replace("♀", "-f")
-            .replace("♂", "-m")
-            .replace(":female_sign:", "-f")
-            .replace(":male_sign:", "-m");
+    static String escape(String name) throws NotFoundException {
+        String s = name.toLowerCase(Locale.ROOT)
+            .replace(":", " ")
+            .replace("♀", " f")
+            .replace("♂", " m");
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("[^a-z0-9\\s-]", "");
+        s = s.trim().replaceAll("[\\s-]+", "-");
+        if (s.isEmpty()) {
+            throw new NotFoundException("No PokeAPI slug for: " + name);
+        }
+        return s;
     }
 
     private static JsonObject fetchJsonOrThrow(String url) throws NotFoundException, APIException, InvalidRequestException {
