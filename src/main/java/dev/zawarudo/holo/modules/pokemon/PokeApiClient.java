@@ -1,6 +1,7 @@
 package dev.zawarudo.holo.modules.pokemon;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.zawarudo.holo.modules.pokemon.model.EvolutionChain;
 import dev.zawarudo.holo.modules.pokemon.model.Pokemon;
@@ -49,18 +50,39 @@ public final class PokeApiClient {
     }
 
     /**
-     * Returns a {@link PokemonSpecies} object from a given Pokemon species name.
+     * Returns a {@link PokemonSpecies} object from a given Pokemon species name. Spaces and hyphens
+     * don't have to be right, so "mrmime" and "porygon 2" work too.
      *
      * @param name The name of the desired Pokemon species.
      * @return A {@link PokemonSpecies} object
      */
     public static PokemonSpecies getPokemonSpecies(String name) throws NotFoundException, APIException {
         try {
-            JsonObject obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + escape(PokemonUtils.shortenGender(name)) + "/");
+            String slug = escape(PokemonUtils.shortenGender(name));
+            JsonObject obj;
+            try {
+                obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + slug + "/");
+            } catch (NotFoundException _) {
+                obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + findSpeciesSlug(slug) + "/");
+            }
             return GSON.fromJson(obj, PokemonSpecies.class);
         } catch (NotFoundException | InvalidRequestException _) {
             throw new NotFoundException("Invalid Pokémon species: " + name);
         }
+    }
+
+    /**
+     * Finds the species slug that differs from the given one only in its hyphens, e.g. mrmime -> mr-mime.
+     */
+    private static String findSpeciesSlug(String slug) throws NotFoundException, APIException, InvalidRequestException {
+        JsonObject list = fetchJsonOrThrow(BASE_URL + "pokemon-species?limit=10000");
+        for (JsonElement species : list.getAsJsonArray("results")) {
+            String candidate = species.getAsJsonObject().get("name").getAsString();
+            if (candidate.replace("-", "").equals(slug.replace("-", ""))) {
+                return candidate;
+            }
+        }
+        throw new NotFoundException("No species slug like: " + slug);
     }
 
     /**

@@ -41,6 +41,17 @@ class PokeApiClientIT {
     }
 
     @Test
+    @Timeout(60)
+    void getPokemonSpecies_ignoresSpacesAndHyphens() throws Exception {
+        assertEquals(122, PokeApiClient.getPokemonSpecies("Mr.Mime").getPokedexId());
+        assertEquals(250, PokeApiClient.getPokemonSpecies("hooh").getPokedexId());
+        assertEquals(233, PokeApiClient.getPokemonSpecies("porygon 2").getPokedexId());
+        assertEquals(772, PokeApiClient.getPokemonSpecies("TypeNull").getPokedexId());
+        assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemonSpecies("notapokemon"));
+        assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemonSpecies("-"));
+    }
+
+    @Test
     @Timeout(20)
     void getPokemon_ofSpeciesWithGenderedForms() throws Exception {
         assertEquals(678, PokeApiClient.getPokemonSpecies("meowstic").getPokemon().getPokedexId());
