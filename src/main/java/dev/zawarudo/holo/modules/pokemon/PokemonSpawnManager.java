@@ -93,6 +93,10 @@ public class PokemonSpawnManager {
         record Wrong(int guessesLeft) implements GuessResult {
         }
 
+        /** The guess was "Nidoran" without its gender. It doesn't count as wrong. */
+        record GenderMissing() implements GuessResult {
+        }
+
         record Caught(WildPokemon pokemon) implements GuessResult {
         }
     }
@@ -233,6 +237,9 @@ public class PokemonSpawnManager {
 
         Set<String> names = PokemonUtils.nameKeys(current.species().getName("en"), current.species().getName("de"));
         if (!names.contains(PokemonUtils.normalizeName(guess))) {
+            if (PokemonUtils.lacksGender(guess, current.name())) {
+                return new GuessResult.GenderMissing();
+            }
             int wrong = current.wrongGuesses().merge(userId, 1, Integer::sum);
             return new GuessResult.Wrong(MAX_WRONG_GUESSES - wrong);
         }

@@ -6,6 +6,7 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,6 +51,27 @@ class PokemonUtilsTest {
         assertTrue(matches("Nidoran♂", "Nidoran♂"));
         assertFalse(matches("nidoran", "Nidoran♀"));
         assertFalse(matches("nidoran m", "Nidoran♀"));
+    }
+
+    @Test
+    void genderWordsMatchSigns() {
+        for (String female : List.of("nidoran female", "Nidoran Weiblich", "nidoran-female", "Nidoran (female)")) {
+            assertTrue(matches(female, "Nidoran♀"), female);
+            assertFalse(matches(female, "Nidoran♂"), female);
+        }
+        for (String male : List.of("nidoran male", "Nidoran männlich", "nidoran maennlich", "nidoran mannlich")) {
+            assertTrue(matches(male, "Nidoran♂"), male);
+            assertFalse(matches(male, "Nidoran♀"), male);
+        }
+    }
+
+    @Test
+    void onlyNidoranLacksGender() {
+        assertTrue(PokemonUtils.lacksGender(" nidoran ", "Nidoran♀"));
+        assertTrue(PokemonUtils.lacksGender("Nidoran", "Nidoran♂"));
+        assertFalse(PokemonUtils.lacksGender("nidoran m", "Nidoran♀"));
+        assertFalse(PokemonUtils.lacksGender("pikachu", "Nidoran♀"));
+        assertFalse(PokemonUtils.lacksGender("nidoran", "Pikachu"), "doesn't reveal that it's another Pokemon");
     }
 
     @Test

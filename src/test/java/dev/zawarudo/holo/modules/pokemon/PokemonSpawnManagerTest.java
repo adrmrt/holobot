@@ -4,6 +4,7 @@ import dev.zawarudo.holo.core.misc.EmbedColor;
 import dev.zawarudo.holo.database.dao.PokemonDao.CollectionEntry;
 import dev.zawarudo.holo.modules.pokemon.FakeDiscord.FakeMessage;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.Caught;
+import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.GenderMissing;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.Gone;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.NoGuessesLeft;
 import dev.zawarudo.holo.modules.pokemon.PokemonSpawnManager.GuessResult.Wrong;
@@ -142,7 +143,10 @@ class PokemonSpawnManagerTest {
         f.next = NIDORAN_F;
         f.manager.forceSpawn(CHANNEL_ID, null);
         f.catchAs(ASH, "Ash", "Nidoran F");
-        assertEquals(new Wrong(2), f.guess(ASH, "Nidoran"), "plain Nidoran is ambiguous");
+        f.catchAs(ASH, "Ash", "nidoran female");
+        assertEquals(new Wrong(2), f.guess(ASH, "Nidoran M"));
+        assertEquals(new GenderMissing(), f.guess(ASH, "Nidoran"));
+        assertEquals(2, f.manager.guessesLeft(f.wild(), ASH), "didn't cost a guess");
     }
 
     @Test

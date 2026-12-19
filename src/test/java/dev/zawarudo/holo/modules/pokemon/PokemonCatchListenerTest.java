@@ -132,6 +132,17 @@ class PokemonCatchListenerTest {
     }
 
     @Test
+    void nidoranWithoutGenderGetsHint() {
+        f.next = SpawnFixture.NIDORAN_F;
+        f.manager.forceSpawn(CHANNEL_ID, null);
+        listener.onButtonInteraction(press("pokemon:catch", f.wild().messageId(), ASH));
+
+        listener.onModalInteraction(submit(openedModal, "nidoran", ASH));
+
+        assertEquals(List.of(new Reply("Which one? Add ♀ or ♂, or f or m.", true)), replies);
+    }
+
+    @Test
     void unsavedCatchIsAnsweredPrivately() throws Exception {
         long spawn = f.wild().messageId();
         listener.onButtonInteraction(press("pokemon:catch", spawn, ASH));

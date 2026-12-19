@@ -48,6 +48,12 @@ class PokemonNamesTest {
     }
 
     @Test
+    void genderedFormsKeepTheirSlugs() throws Exception {
+        assertEquals("meowstic-male", PokeApiClient.escape("meowstic-male"));
+        assertEquals("indeedee-female", PokeApiClient.escape("indeedee-female"));
+    }
+
+    @Test
     void namesWithoutLatinLettersAreNotFound() {
         assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemonSpecies("ピカチュウ"));
         assertThrows(NotFoundException.class, () -> PokeApiClient.getPokemon("?!"));

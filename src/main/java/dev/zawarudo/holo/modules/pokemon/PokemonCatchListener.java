@@ -92,6 +92,7 @@ public class PokemonCatchListener extends ListenerAdapter {
         switch (result) {
             case GuessResult.Gone _ -> reply(event, goneText(event.getChannelIdLong(), messageId));
             case GuessResult.NoGuessesLeft _ -> reply(event, "You're out of guesses for this Pokémon.");
+            case GuessResult.GenderMissing _ -> reply(event, "Which one? Add ♀ or ♂, or f or m.");
             case GuessResult.Wrong(int left) -> reply(event, wrongGuessText(guess, left));
             case GuessResult.Caught(WildPokemon caught) -> {
                 event.deferEdit().queue();

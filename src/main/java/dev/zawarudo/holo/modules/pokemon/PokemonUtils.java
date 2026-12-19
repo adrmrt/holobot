@@ -121,15 +121,28 @@ public final class PokemonUtils {
     }
 
     /**
-     * Lowercases the name and drops accents, punctuation and spaces. The female and male signs
-     * become f and m, so "Nidoran f" matches Nidoran's female form.
+     * Lowercases the name and drops accents, punctuation and spaces. Genders become f and m, so
+     * "Nidoran f" and "Nidoran female" match Nidoran's female form.
      */
     public static String normalizeName(String name) {
-        String s = name.toLowerCase(Locale.ROOT)
-            .replace("♀", "f")
-            .replace("♂", "m")
-            .replace("ß", "ss");
+        String s = shortenGender(name).replace("ß", "ss");
         return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("[^a-z0-9]", "");
+    }
+
+    /**
+     * Lowercases the name and turns the female and male signs and words, in English and German, into f and m.
+     * Not for names of Pokemon forms, since PokeAPI writes those out, e.g. meowstic-female.
+     */
+    static String shortenGender(String name) {
+        return name.toLowerCase(Locale.ROOT)
+            .replaceAll("♀|\\b(female|weiblich)\\b", " f")
+            .replaceAll("♂|\\b(male|m\\S{1,2}nnlich)\\b", " m");
+    }
+
+    /** Whether the guess is right except for the gender, which only Nidoran's names contain. */
+    static boolean lacksGender(String guess, String name) {
+        String withoutGender = name.replaceAll("[♀♂]", "");
+        return !withoutGender.equals(name) && normalizeName(guess).equals(normalizeName(withoutGender));
     }
 
     private static BufferedImage createPokemonScene(BufferedImage silhouette, BufferedImage background) {

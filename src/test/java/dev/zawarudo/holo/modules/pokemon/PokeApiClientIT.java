@@ -34,6 +34,19 @@ class PokeApiClientIT {
     }
 
     @Test
+    @Timeout(20)
+    void getPokemonSpecies_byGender() throws Exception {
+        assertEquals(29, PokeApiClient.getPokemonSpecies("nidoran female").getPokedexId());
+        assertEquals(32, PokeApiClient.getPokemonSpecies("Nidoran männlich").getPokedexId());
+    }
+
+    @Test
+    @Timeout(20)
+    void getPokemon_ofSpeciesWithGenderedForms() throws Exception {
+        assertEquals(678, PokeApiClient.getPokemonSpecies("meowstic").getPokemon().getPokedexId());
+    }
+
+    @Test
     @Timeout(15)
     void getEvolutionChain_resolves() throws Exception {
         String chain = PokeApiClient.getPokemonSpecies("charmander").getEvolutionChainString();

@@ -56,7 +56,7 @@ public final class PokeApiClient {
      */
     public static PokemonSpecies getPokemonSpecies(String name) throws NotFoundException, APIException {
         try {
-            JsonObject obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + escape(name) + "/");
+            JsonObject obj = fetchJsonOrThrow(BASE_URL + "pokemon-species/" + escape(PokemonUtils.shortenGender(name)) + "/");
             return GSON.fromJson(obj, PokemonSpecies.class);
         } catch (NotFoundException | InvalidRequestException _) {
             throw new NotFoundException("Invalid Pokémon species: " + name);
