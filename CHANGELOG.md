@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.17.0](https://github.com/adrmrt/holobot/compare/v3.16.0...v3.17.0) (2026-12-25)
+
+
+### Features
+
+* **games:** add palpedia command for Palworld pals ([#315](https://github.com/adrmrt/holobot/issues/315)) ([72be01e](https://github.com/adrmrt/holobot/commit/72be01eea21e5ad9b48ca7caaa025137cc14b96b))
+
+
+### Bug Fixes
+
+* **music:** stop using the broken ANDROID YouTube client ([#317](https://github.com/adrmrt/holobot/issues/317)) ([7afe288](https://github.com/adrmrt/holobot/commit/7afe28837ad57bf1d32339c7fba03dfc55440715))
+
 ## [3.16.0](https://github.com/adrmrt/holobot/compare/v3.15.0...v3.16.0) (2026-12-06)
 
 
